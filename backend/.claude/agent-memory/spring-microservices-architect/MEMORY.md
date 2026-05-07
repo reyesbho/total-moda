@@ -1,0 +1,4 @@
+- [Total Moda architecture overview](project_architecture.md) — Service map, stack, and patterns for all 8 microservices
+- [image-service implementation](project_image_service.md) — Port 8086, S3 integration, soft-delete, routing decisions
+- [product-service image loading strategy](project_product_images.md) — @BatchSize for lists, JOIN FETCH for detail; ProductSummaryResponse includes primaryImageUrl + images
+- [product-service variant search endpoint](project_variant_search.md) — GET /api/v1/products/variants/search, JPQL JOIN FETCH para paginación, @Validated para @RequestParam validation

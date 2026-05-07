@@ -1,0 +1,61 @@
+spring:
+  application:
+    name: product-service
+
+  threads:
+    virtual:
+      enabled: true
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:totalmoda}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:postgres}
+    hikari:
+      connection-init-sql: SET search_path TO products
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate:
+        default_schema: products
+    open-in-view: false
+
+  flyway:
+    schemas: products
+    locations: classpath:db/migration
+    baseline-on-migrate: false
+
+  mvc:
+    problemdetails:
+      enabled: true
+
+  cache:
+    type: caffeine
+    caffeine:
+      spec: maximumSize=500,expireAfterWrite=300s
+
+server:
+  port: ${SERVER_PORT:8082}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://${EUREKA_HOST:eureka-server}:8761/eureka
+  instance:
+    prefer-ip-address: true
+
+logging:
+  level:
+    com.totalmoda: INFO

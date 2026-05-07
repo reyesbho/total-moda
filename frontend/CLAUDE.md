@@ -1,0 +1,121 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Commands
+
+```bash
+npm run dev        # Vite dev server
+npm run build      # tsc -b && vite build (type-check first)
+npm run lint       # ESLint (flat config)
+npm run preview    # Preview production build
+```
+
+Before running the project, copy `.env.template` → `.env`:
+```bash
+VITE_API_URL=http://localhost:8080/api/v1
+```
+
+No test runner is configured.
+
+## Architecture
+
+**TotalModa** is a clothing store management system with a public catalog and a protected admin panel.
+
+### Provider tree (`src/main.tsx`)
+
+```
+QueryClientProvider (staleTime 5 min, retry 1)
+  └── RouterProvider (hash-based router)
+        └── Toaster (sonner, top-right)
+```
+
+### Routing (`src/router/`)
+
+`createHashRouter` — all routes under `#/`:
+
+| Prefix | Layout | Guard |
+|--------|--------|-------|
+| `/` | `ShopLayout` | Public |
+| `/auth` | `AuthLayout` | `NotAuthenticatedRoute` — redirects to `/admin` if already logged in |
+| `/admin` | `AdminLayout` | `AdminRoute` — redirects to `/auth/login` if not authenticated |
+| `*` | — | Redirects to `/` |
+
+Auth and Admin layouts are lazy-loaded (`React.lazy`).
+
+### Domain structure
+
+Code is organized by domain, not by layer. Each domain owns its pages, components, actions, and hooks:
+
+```
+src/
+├── admin/     # Protected panel (ADMIN + CAJERO roles)
+├── auth/      # Login + Zustand store
+├── shop/      # Public catalog (no auth)
+├── components/
+│   ├── ui/       # shadcn/Radix wrappers (Button, Card, Input, Dialog, etc.)
+│   └── custom/   # Shared components + route guards
+├── api/          # Axios instance
+├── interfaces/   # Shared TypeScript types
+├── lib/          # cn(), currencyFormatter()
+└── router/
+```
+
+Truly shared primitives go in `src/components/`. Domain-specific components stay inside their domain folder.
+
+### Data fetching pattern
+
+Every API feature follows this two-layer pattern:
+
+1. **Action** (`*/actions/*.action.ts`) — plain async function that calls the API and returns typed data.
+2. **Hook** (`*/hooks/use*.tsx`) — wraps the action with `useQuery` / `useMutation`, owns the query key and cache invalidation.
+
+Pages import hooks, not actions directly.
+
+### Auth state (`src/auth/store/auth.store.ts`)
+
+Zustand store shape:
+```ts
+user: User | null           // { id, email, fullName, role }
+token: string | null        // mirrored in localStorage
+authStatus: 'checking' | 'Authenticated' | 'not-authenticated'
+login(email, password): Promise<void>
+logout(): Promise<void>
+checkAuth(): Promise<void>  // polls GET /api/v1/auth/me every 90s
+```
+
+The Axios interceptor in `src/api/totalModa.api.ts` reads `token` from `localStorage` and injects `Authorization: Bearer` on every request automatically.
+
+### Roles
+
+| Role | Access |
+|------|--------|
+| `ADMIN` | Full access to all admin pages |
+| `CAJERO` | Dashboard, POS (new sale), own sales history, inventory (read-only) |
+
+### Key shared utilities (`src/lib/utils.ts`)
+
+- `cn(...inputs)` — merges Tailwind classes via `clsx` + `tailwind-merge`
+- `currencyFormatter(value)` — formats to MXN currency (`es-MX` locale)
+
+### Tailwind CSS v4
+
+No `tailwind.config.*` file — Tailwind is integrated via the Vite plugin (`@tailwindcss/vite`). Configuration goes in `src/index.css` using CSS-native `@theme`.
+
+### Path alias
+
+`@/` maps to `src/` (configured in both `vite.config.ts` and `tsconfig.json`).
+
+### TypeScript
+
+Strict mode with `noUnusedLocals`, `noUnusedParameters`, and `verbatimModuleSyntax` enabled. Use `import type` for type-only imports.
+
+### Global types (`src/interfaces/index.ts`)
+
+All shared API types live here: `User`, `Product`, `ProductVariant`, `Sale`, `SaleItem`, `Discount`, `DashboardStats`, `Page<T>` (pagination wrapper), etc.
+
+### Backend API
+
+Spring Boot microservices behind an API Gateway at `VITE_API_URL`. Public endpoints live under `/api/v1/public/**` (no auth). All other endpoints require JWT.
+
+Excel report downloads use `axios({ responseType: 'blob' })` + `URL.createObjectURL`.

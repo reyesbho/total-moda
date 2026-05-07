@@ -1,0 +1,1224 @@
+{
+  "info": {
+    "name": "Total Moda API",
+    "description": "Colección completa del backend Total Moda. Todos los endpoints pasan por el gateway en {{base_url}}.\n\n**Setup:**\n1. Login → el token se guarda automáticamente en {{token}}\n2. Todos los requests protegidos usan Bearer {{token}}\n\n**Variables de entorno necesarias:**\n- `base_url`: http://localhost:8080\n- `token`: se autocompleta al hacer login",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url",        "value": "http://localhost:8080", "type": "string" },
+    { "key": "token",           "value": "",                      "type": "string" },
+    { "key": "product_id",      "value": "",                      "type": "string" },
+    { "key": "variant_id",      "value": "",                      "type": "string" },
+    { "key": "sale_id",         "value": "",                      "type": "string" },
+    { "key": "category_id",     "value": "1",                     "type": "string" },
+    { "key": "subcategory_id",  "value": "1",                     "type": "string" },
+    { "key": "brand_id",        "value": "1",                     "type": "string" },
+    { "key": "discount_id",     "value": "1",                     "type": "string" },
+    { "key": "user_id",         "value": "",                      "type": "string" },
+    { "key": "image_id",        "value": "",                      "type": "string" },
+    { "key": "image_url",       "value": "",                      "type": "string" }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+  },
+  "item": [
+
+    {
+      "name": "🔐 Auth",
+      "item": [
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "    console.log('Token guardado:', json.token.substring(0, 30) + '...');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@totalmoda.com\",\n  \"password\": \"Admin@TM2024\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/auth/login", "host": ["{{base_url}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Login (Cajero)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('token', json.token);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cajero@totalmoda.com\",\n  \"password\": \"Cajero@TM2024\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/auth/login", "host": ["{{base_url}}"], "path": ["api","v1","auth","login"] }
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/auth/logout", "host": ["{{base_url}}"], "path": ["api","v1","auth","logout"] }
+          }
+        },
+        {
+          "name": "Validate Token",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/auth/validate", "host": ["{{base_url}}"], "path": ["api","v1","auth","validate"] }
+          }
+        },
+        {
+          "name": "Mi perfil (me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/auth/me", "host": ["{{base_url}}"], "path": ["api","v1","auth","me"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "👤 Usuarios (ADMIN)",
+      "item": [
+        {
+          "name": "Listar usuarios",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/users?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","auth","users"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener usuario por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/auth/users/{{user_id}}", "host": ["{{base_url}}"], "path": ["api","v1","auth","users","{{user_id}}"] }
+          }
+        },
+        {
+          "name": "Crear usuario",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('user_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"cajero1@totalmoda.com\",\n  \"password\": \"Cajero@1234\",\n  \"fullName\": \"Juan Pérez\",\n  \"role\": \"CAJERO\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/auth/users", "host": ["{{base_url}}"], "path": ["api","v1","auth","users"] }
+          }
+        },
+        {
+          "name": "Actualizar usuario",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Juan Pérez Actualizado\",\n  \"role\": \"CAJERO\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/auth/users/{{user_id}}", "host": ["{{base_url}}"], "path": ["api","v1","auth","users","{{user_id}}"] }
+          }
+        },
+        {
+          "name": "Desactivar usuario",
+          "request": {
+            "method": "PATCH",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/auth/users/{{user_id}}/deactivate", "host": ["{{base_url}}"], "path": ["api","v1","auth","users","{{user_id}}","deactivate"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🌐 Catálogo Público (sin auth)",
+      "item": [
+        {
+          "name": "Buscar productos",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/public/products?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","public","products"],
+              "query": [
+                { "key": "page",          "value": "0" },
+                { "key": "size",          "value": "20" },
+                { "key": "categoryId",    "value": "",  "disabled": true },
+                { "key": "subcategoryId", "value": "",  "disabled": true },
+                { "key": "brandId",       "value": "",  "disabled": true },
+                { "key": "search",        "value": "",  "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener producto público",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/public/products/{{product_id}}", "host": ["{{base_url}}"], "path": ["api","v1","public","products","{{product_id}}"] }
+          }
+        },
+        {
+          "name": "Listar categorías (sin auth)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/public/categories", "host": ["{{base_url}}"], "path": ["api","v1","public","categories"] }
+          }
+        },
+        {
+          "name": "Listar marcas (sin auth)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/public/brands", "host": ["{{base_url}}"], "path": ["api","v1","public","brands"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📂 Categorías",
+      "item": [
+        {
+          "name": "Listar todas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/categories", "host": ["{{base_url}}"], "path": ["api","v1","categories"] }
+          }
+        },
+        {
+          "name": "Obtener por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/categories/{{category_id}}", "host": ["{{base_url}}"], "path": ["api","v1","categories","{{category_id}}"] }
+          }
+        },
+        {
+          "name": "Crear categoría (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('category_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ropa Deportiva\",\n  \"description\": \"Prendas para actividades físicas\",\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/categories", "host": ["{{base_url}}"], "path": ["api","v1","categories"] }
+          }
+        },
+        {
+          "name": "Actualizar categoría (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ropa Deportiva Actualizada\",\n  \"description\": \"Descripción actualizada\",\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/categories/{{category_id}}", "host": ["{{base_url}}"], "path": ["api","v1","categories","{{category_id}}"] }
+          }
+        },
+        {
+          "name": "Eliminar categoría (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/categories/{{category_id}}", "host": ["{{base_url}}"], "path": ["api","v1","categories","{{category_id}}"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📁 Subcategorías",
+      "item": [
+        {
+          "name": "Listar todas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/subcategories", "host": ["{{base_url}}"], "path": ["api","v1","subcategories"] }
+          }
+        },
+        {
+          "name": "Listar por categoría",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/subcategories?categoryId={{category_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","subcategories"],
+              "query": [{ "key": "categoryId", "value": "{{category_id}}" }]
+            }
+          }
+        },
+        {
+          "name": "Obtener por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/subcategories/{{subcategory_id}}", "host": ["{{base_url}}"], "path": ["api","v1","subcategories","{{subcategory_id}}"] }
+          }
+        },
+        {
+          "name": "Crear subcategoría (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('subcategory_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": {{category_id}},\n  \"name\": \"Camisetas deportivas\",\n  \"description\": \"Camisetas para deporte\",\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/subcategories", "host": ["{{base_url}}"], "path": ["api","v1","subcategories"] }
+          }
+        },
+        {
+          "name": "Actualizar subcategoría (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"categoryId\": {{category_id}},\n  \"name\": \"Camisetas deportivas premium\",\n  \"description\": \"Descripción actualizada\",\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/subcategories/{{subcategory_id}}", "host": ["{{base_url}}"], "path": ["api","v1","subcategories","{{subcategory_id}}"] }
+          }
+        },
+        {
+          "name": "Eliminar subcategoría (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/subcategories/{{subcategory_id}}", "host": ["{{base_url}}"], "path": ["api","v1","subcategories","{{subcategory_id}}"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🏷️ Marcas",
+      "item": [
+        {
+          "name": "Listar todas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/brands", "host": ["{{base_url}}"], "path": ["api","v1","brands"] }
+          }
+        },
+        {
+          "name": "Obtener por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/brands/{{brand_id}}", "host": ["{{base_url}}"], "path": ["api","v1","brands","{{brand_id}}"] }
+          }
+        },
+        {
+          "name": "Crear marca (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('brand_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Adidas\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/brands", "host": ["{{base_url}}"], "path": ["api","v1","brands"] }
+          }
+        },
+        {
+          "name": "Actualizar marca (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Adidas Original\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/brands/{{brand_id}}", "host": ["{{base_url}}"], "path": ["api","v1","brands","{{brand_id}}"] }
+          }
+        },
+        {
+          "name": "Eliminar marca (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/brands/{{brand_id}}", "host": ["{{base_url}}"], "path": ["api","v1","brands","{{brand_id}}"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "👗 Productos",
+      "item": [
+        {
+          "name": "Listar todos (admin)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/products?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","products"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener detalle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}"] }
+          }
+        },
+        {
+          "name": "Crear producto (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('product_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subcategoryId\": {{subcategory_id}},\n  \"brandId\": {{brand_id}},\n  \"name\": \"Blusa Floral Primavera\",\n  \"description\": \"Blusa ligera con estampado floral, ideal para temporada de verano\",\n  \"basePrice\": 89.90,\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/products", "host": ["{{base_url}}"], "path": ["api","v1","products"] }
+          }
+        },
+        {
+          "name": "Actualizar producto (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"subcategoryId\": {{subcategory_id}},\n  \"brandId\": {{brand_id}},\n  \"name\": \"Blusa Floral Primavera (Edición Limitada)\",\n  \"description\": \"Descripción actualizada\",\n  \"basePrice\": 99.90,\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}"] }
+          }
+        },
+        {
+          "name": "Eliminar producto (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🔢 Variantes",
+      "item": [
+        {
+          "name": "Buscar por nombre de producto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/products/variants/search?productName=camisa&page=0&size=20&sort=sku,asc",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","products","variants","search"],
+              "query": [
+                { "key": "productName", "value": "camisa", "description": "Texto a buscar (parcial, case-insensitive). Requerido, no puede ser vacío." },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" },
+                { "key": "sort", "value": "sku,asc", "disabled": true }
+              ]
+            },
+            "description": "Devuelve variantes activas de productos activos cuyo nombre contenga el texto indicado. Responde con Page<VariantSearchResponse> que incluye id, sku, size, color, effectivePrice, active, productId, productName, basePrice."
+          }
+        },
+        {
+          "name": "Listar por producto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/variants", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","variants"] }
+          }
+        },
+        {
+          "name": "Obtener por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/variants/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api","v1","variants","{{variant_id}}"] }
+          }
+        },
+        {
+          "name": "Obtener por SKU",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/variants/sku/BLU-FLO-M-AZU", "host": ["{{base_url}}"], "path": ["api","v1","variants","sku","BLU-FLO-M-AZU"] }
+          }
+        },
+        {
+          "name": "Crear variante (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('variant_id', pm.response.json().variantId);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"priceOverride\": null,\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/variants", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","variants"] }
+          }
+        },
+        {
+          "name": "Crear variante con precio especial (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"size\": \"XL\",\n  \"color\": \"Rojo\",\n  \"sku\": \"BLU-FLO-XL-ROJ\",\n  \"priceOverride\": 75.00,\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/variants", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","variants"] }
+          }
+        },
+        {
+          "name": "Actualizar variante (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul Marino\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"priceOverride\": 85.00,\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/variants/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api","v1","variants","{{variant_id}}"] }
+          }
+        },
+        {
+          "name": "Eliminar variante (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/variants/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api","v1","variants","{{variant_id}}"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🖼️ Imágenes de Producto",
+      "item": [
+        {
+          "name": "Listar imágenes del producto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/images", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","images"] }
+          }
+        },
+        {
+          "name": "Agregar imagen (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('image_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"imageUrl\": \"{{image_url}}\",\n  \"displayOrder\": 1,\n  \"primary\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/images", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","images"] },
+            "description": "PASO 2 de 2: registra en el catálogo la URL obtenida en el paso anterior (image-service → Upload imagen). {{image_url}} se autocompleta tras el upload."
+          }
+        },
+        {
+          "name": "Eliminar imagen (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/images/{{image_id}}", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","images","{{image_id}}"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🎯 Descuentos",
+      "item": [
+        {
+          "name": "Listar todos (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/discounts", "host": ["{{base_url}}"], "path": ["api","v1","discounts"] }
+          }
+        },
+        {
+          "name": "Obtener por ID (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/discounts/{{discount_id}}", "host": ["{{base_url}}"], "path": ["api","v1","discounts","{{discount_id}}"] }
+          }
+        },
+        {
+          "name": "Crear descuento global % (ADMIN)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('discount_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Descuento Global 10%\",\n  \"discountType\": \"PERCENTAGE\",\n  \"value\": 10,\n  \"productId\": null,\n  \"subcategoryId\": null,\n  \"categoryId\": null,\n  \"startsAt\": null,\n  \"endsAt\": null,\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/discounts", "host": ["{{base_url}}"], "path": ["api","v1","discounts"] }
+          }
+        },
+        {
+          "name": "Crear descuento por categoría (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Liquidación Verano\",\n  \"discountType\": \"PERCENTAGE\",\n  \"value\": 25,\n  \"categoryId\": {{category_id}},\n  \"startsAt\": \"2026-01-01T00:00:00Z\",\n  \"endsAt\": \"2026-03-31T23:59:59Z\",\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/discounts", "host": ["{{base_url}}"], "path": ["api","v1","discounts"] }
+          }
+        },
+        {
+          "name": "Crear descuento fijo por producto (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"S/.20 de descuento\",\n  \"discountType\": \"FIXED\",\n  \"value\": 20.00,\n  \"productId\": \"{{product_id}}\",\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/discounts", "host": ["{{base_url}}"], "path": ["api","v1","discounts"] }
+          }
+        },
+        {
+          "name": "Resolver precio con descuento",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/discounts/resolve/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api","v1","discounts","resolve","{{variant_id}}"] }
+          }
+        },
+        {
+          "name": "Actualizar descuento (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Descuento Global 15%\",\n  \"discountType\": \"PERCENTAGE\",\n  \"value\": 15,\n  \"active\": true\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/discounts/{{discount_id}}", "host": ["{{base_url}}"], "path": ["api","v1","discounts","{{discount_id}}"] }
+          }
+        },
+        {
+          "name": "Eliminar descuento (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/discounts/{{discount_id}}", "host": ["{{base_url}}"], "path": ["api","v1","discounts","{{discount_id}}"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📦 Inventario",
+      "item": [
+        {
+          "name": "Listar todos los stocks (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/inventory/stocks?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","inventory","stocks"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" },
+                { "key": "sort", "value": "quantity,asc", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Consultar stock por variante",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/inventory/stocks/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api","v1","inventory","stocks","{{variant_id}}"] }
+          }
+        },
+        {
+          "name": "Ajustar stock (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variant_id}}\",\n  \"quantity\": 50,\n  \"notes\": \"Ingreso inicial de mercadería\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/inventory/stocks/adjust", "host": ["{{base_url}}"], "path": ["api","v1","inventory","stocks","adjust"] }
+          }
+        },
+        {
+          "name": "Decrementar stock (uso interno)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"saleId\": \"00000000-0000-0000-0000-000000000001\",\n  \"items\": [\n    {\n      \"variantId\": \"{{variant_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/inventory/stocks/decrement", "host": ["{{base_url}}"], "path": ["api","v1","inventory","stocks","decrement"] }
+          }
+        },
+        {
+          "name": "Incrementar stock / devolución (uso interno)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"saleId\": \"00000000-0000-0000-0000-000000000001\",\n  \"items\": [\n    {\n      \"variantId\": \"{{variant_id}}\",\n      \"quantity\": 2\n    }\n  ]\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/inventory/stocks/increment", "host": ["{{base_url}}"], "path": ["api","v1","inventory","stocks","increment"] }
+          }
+        },
+        {
+          "name": "Historial de movimientos (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/inventory/stocks/{{variant_id}}/history?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","inventory","stocks","{{variant_id}}","history"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🛒 Ventas",
+      "item": [
+        {
+          "name": "Crear venta (DRAFT)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('sale_id', pm.response.json().id);",
+                  "    console.log('Sale ID:', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"CASH\",\n  \"notes\": \"Cliente habitual\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/sales", "host": ["{{base_url}}"], "path": ["api","v1","sales"] }
+          }
+        },
+        {
+          "name": "Obtener venta",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}"] }
+          }
+        },
+        {
+          "name": "Mis ventas",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/sales/my?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","sales","my"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Listar todas (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/sales?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","sales"],
+              "query": [
+                { "key": "page",   "value": "0" },
+                { "key": "size",   "value": "20" },
+                { "key": "status", "value": "COMPLETED", "disabled": true }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Agregar ítem a la venta",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"variantId\": \"{{variant_id}}\",\n  \"quantity\": 2\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}/items", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}","items"] }
+          }
+        },
+        {
+          "name": "Eliminar ítem de la venta",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}/items/:itemId", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}","items",":itemId"], "variable": [{ "key": "itemId", "value": "" }] }
+          }
+        },
+        {
+          "name": "Completar venta → descuenta stock",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}/complete", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}","complete"] }
+          }
+        },
+        {
+          "name": "Cancelar venta (solo DRAFT)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}/cancel", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}","cancel"] }
+          }
+        },
+        {
+          "name": "Devolver venta (ADMIN) → devuelve stock",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}/return", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}","return"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📊 Reportes (ADMIN)",
+      "item": [
+        {
+          "name": "Dashboard — métricas (ADMIN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/reports/dashboard", "host": ["{{base_url}}"], "path": ["api","v1","reports","dashboard"] }
+          }
+        },
+        {
+          "name": "Reporte de ventas (.xlsx)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/reports/sales", "host": ["{{base_url}}"], "path": ["api","v1","reports","sales"] }
+          }
+        },
+        {
+          "name": "Top productos más vendidos (.xlsx)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/reports/top-products", "host": ["{{base_url}}"], "path": ["api","v1","reports","top-products"] }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "📸 Image Service",
+      "item": [
+        {
+          "name": "Upload imagen (ADMIN / CAJERO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('image_id',  json.id);",
+                  "    pm.collectionVariables.set('image_url', json.url);",
+                  "    console.log('Image ID:', json.id);",
+                  "    console.log('URL (lista para usar en product-service):', json.url);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Archivo de imagen (jpg, png, webp, ico — máx 5 MB)"
+                },
+                {
+                  "key": "entityType",
+                  "value": "PRODUCT",
+                  "type": "text",
+                  "description": "PRODUCT | VARIANT | BRAND | USER_AVATAR"
+                },
+                {
+                  "key": "entityId",
+                  "value": "{{product_id}}",
+                  "type": "text",
+                  "description": "UUID de la entidad propietaria"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/upload",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","upload"]
+            },
+            "description": "PASO 1 de 2: sube el archivo a S3 y guarda {{image_url}}. Luego usa 'Agregar imagen' en la carpeta Imágenes de Producto para registrar la URL en el catálogo."
+          }
+        },
+        {
+          "name": "Upload imagen de variante (ADMIN / CAJERO)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": [] },
+                { "key": "entityType", "value": "VARIANT", "type": "text" },
+                { "key": "entityId",   "value": "{{variant_id}}", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/upload",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","upload"]
+            }
+          }
+        },
+        {
+          "name": "Upload logo de marca (ADMIN / CAJERO)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": [] },
+                { "key": "entityType", "value": "BRAND", "type": "text" },
+                { "key": "entityId",   "value": "{{brand_id}}", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/upload",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","upload"]
+            }
+          }
+        },
+        {
+          "name": "Listar imágenes por entidad (público)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/images?entityType=PRODUCT&entityId={{product_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images"],
+              "query": [
+                { "key": "entityType", "value": "PRODUCT", "description": "PRODUCT | VARIANT | BRAND | USER_AVATAR" },
+                { "key": "entityId",   "value": "{{product_id}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener imagen por ID (público)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/{{image_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","{{image_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Eliminar imagen — soft-delete (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/{{image_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","{{image_id}}"]
+            }
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "🏥 Health Checks",
+      "item": [
+        {
+          "name": "Gateway health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/actuator/health", "host": ["{{base_url}}"], "path": ["actuator","health"] }
+          }
+        },
+        {
+          "name": "Auth service health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "http://localhost:8081/actuator/health", "raw": "http://localhost:8081/actuator/health" }
+          }
+        },
+        {
+          "name": "Product service health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "http://localhost:8082/actuator/health", "raw": "http://localhost:8082/actuator/health" }
+          }
+        },
+        {
+          "name": "Inventory service health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "http://localhost:8083/actuator/health", "raw": "http://localhost:8083/actuator/health" }
+          }
+        },
+        {
+          "name": "Sales service health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "http://localhost:8084/actuator/health", "raw": "http://localhost:8084/actuator/health" }
+          }
+        },
+        {
+          "name": "Report service health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "http://localhost:8085/actuator/health", "raw": "http://localhost:8085/actuator/health" }
+          }
+        },
+        {
+          "name": "Image service health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "http://localhost:8086/actuator/health", "raw": "http://localhost:8086/actuator/health" }
+          }
+        }
+      ]
+    }
+
+  ]
+}

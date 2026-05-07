@@ -1,0 +1,81 @@
+spring:
+  application:
+    name: gateway-service
+
+  threads:
+    virtual:
+      enabled: true
+
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: false
+      # Rutas declaradas programáticamente en GatewayConfig.java
+      httpclient:
+        connect-timeout: 2000
+        response-timeout: 10s
+      globalcors:
+        cors-configurations:
+          '[/**]':
+            allowedOrigins:
+              - "http://localhost:3000"
+              - "http://localhost:5173"
+              - "http://localhost:4200"
+            allowedMethods:
+              - GET
+              - POST
+              - PUT
+              - PATCH
+              - DELETE
+              - OPTIONS
+            allowedHeaders:
+              - "*"
+            exposedHeaders:
+              - "Authorization"
+              - "Content-Disposition"
+            allowCredentials: true
+            maxAge: 3600
+
+server:
+  port: ${SERVER_PORT:8080}
+
+# URLs internas — en Docker Compose usan los nombres de servicio
+services:
+  auth-service:
+    url: http://${AUTH_SERVICE_HOST:auth-service}:${AUTH_SERVICE_PORT:8081}
+  product-service:
+    url: http://${PRODUCT_SERVICE_HOST:product-service}:${PRODUCT_SERVICE_PORT:8082}
+  inventory-service:
+    url: http://${INVENTORY_SERVICE_HOST:inventory-service}:${INVENTORY_SERVICE_PORT:8083}
+  sales-service:
+    url: http://${SALES_SERVICE_HOST:sales-service}:${SALES_SERVICE_PORT:8084}
+  report-service:
+    url: http://${REPORT_SERVICE_HOST:report-service}:${REPORT_SERVICE_PORT:8085}
+  image-service:
+    url: http://${IMAGE_SERVICE_HOST:image-service}:${IMAGE_SERVICE_PORT:8086}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-secret-key-totalmoda-min-32-chars!!}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://${EUREKA_HOST:eureka-server}:8761/eureka
+  instance:
+    prefer-ip-address: true
+
+logging:
+  level:
+    com.totalmoda: INFO
+    org.springframework.cloud.gateway: INFO

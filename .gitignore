@@ -1,0 +1,93 @@
+# ==========================================
+# SECRETOS Y VARIABLES DE ENTORNO
+# ==========================================
+.env
+.env.*
+!.env.example
+
+# ==========================================
+# BACKEND — Java / Maven
+# ==========================================
+**/target/
+**/*.class
+**/*.jar
+!**/test/**/*.jar
+**/*.war
+**/*.ear
+**/*.nar
+**/.mvn/wrapper/maven-wrapper.jar
+**/hs_err_pid*
+
+# Logs de Spring Boot
+**/logs/
+**/*.log
+**/spring.log
+
+# ==========================================
+# FRONTEND — Node / Vite / TypeScript
+# ==========================================
+**/node_modules/
+**/dist/
+**/.parcel-cache/
+**/*.local
+**/tsconfig.app.tsbuildinfo
+**/tsconfig.tsbuildinfo
+
+# ==========================================
+# DOCKER (overrides locales)
+# ==========================================
+docker-compose.override.yml
+docker-compose.local.yml
+
+# ==========================================
+# IDEs Y EDITORES
+# ==========================================
+# IntelliJ IDEA
+.idea/
+**/*.iml
+**/*.iws
+**/*.ipr
+out/
+
+# VS Code
+.vscode/
+!.vscode/extensions.json
+
+# Eclipse
+**/.classpath
+**/.project
+**/.settings/
+**/bin/
+
+# NetBeans
+**/nbproject/private/
+**/nbbuild/
+**/nbdist/
+**/.nb-gradle/
+
+# ==========================================
+# SISTEMA OPERATIVO
+# ==========================================
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+Thumbs.db:encryptable
+ehthumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+
+# ==========================================
+# MISCELÁNEOS
+# ==========================================
+*.tmp
+*.bak
+*.swp
+*.orig
+*.rej

@@ -1,0 +1,1 @@
+- [TotalModa Frontend Project Context](project_totalmoda.md) — Stack, structure, feature areas, auth pattern, and CSS design tokens for the TotalModa POS/e-commerce app
