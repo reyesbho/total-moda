@@ -12,6 +12,8 @@ import com.totalmoda.product.repository.VariantRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -130,6 +132,77 @@ class VariantServiceTest {
 
         assertThatThrownBy(() -> variantService.getBySku("NO-SKU"))
                 .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    @Test
+    void getByBarcode_found_returnsVariantResponse() {
+        Variant variant = Variant.builder()
+                .id(UUID.randomUUID()).product(product)
+                .size("M").color("Azul").sku("SKU-001").barcode("2001234567893").active(true).build();
+
+        given(variantRepository.findByBarcode("2001234567893")).willReturn(Optional.of(variant));
+
+        VariantDetailResponse response = variantService.getByBarcode("2001234567893");
+
+        assertThat(response.barcode()).isEqualTo("2001234567893");
+        assertThat(response.sku()).isEqualTo("SKU-001");
+    }
+
+    @Test
+    void getByBarcode_notFound_throwsResourceNotFoundException() {
+        given(variantRepository.findByBarcode("9999999999999")).willReturn(Optional.empty());
+
+        assertThatThrownBy(() -> variantService.getByBarcode("9999999999999"))
+                .isInstanceOf(ResourceNotFoundException.class)
+                .hasMessageContaining("9999999999999");
+    }
+
+    @Test
+    void generateRandomBarcode_returnsValidEan13() {
+        String barcode = variantService.generateRandomBarcode().barcode();
+
+        assertThat(barcode)
+                .hasSize(13)
+                .matches("\\d{13}")
+                .startsWith("200");
+
+        char expectedCheck = VariantService.calculateEan13CheckDigit(barcode.substring(0, 12));
+        assertThat(barcode.charAt(12))
+                .as("digito verificador EAN-13 correcto")
+                .isEqualTo(expectedCheck);
+    }
+
+    // =========================================================================
+    // Tests del algoritmo EAN-13 (metodo package-private para facilitar testing)
+    // =========================================================================
+
+    @ParameterizedTest(name = "EAN-13 checkdigit para ''{0}''")
+    @ValueSource(strings = {
+        "200000000000",  // minimo con prefijo 200: checkdigit = 0 (0%10=0, (10-0)%10=0)
+        "200123456789",  // caso con mezcla de digitos
+        "200999999999"   // maximo con prefijo 200
+    })
+    void calculateEan13CheckDigit_producesValidGS1CheckDigit(String twelveDigits) {
+        char check = VariantService.calculateEan13CheckDigit(twelveDigits);
+
+        // Verificacion independiente usando el algoritmo GS1 directamente:
+        // recalculamos el checkdigit con el mismo algoritmo aplicado a los 13 digitos
+        // y verificamos que la suma total sea divisible por 10.
+        String fullCode = twelveDigits + check;
+        int verifySum = 0;
+        for (int i = 0; i < 13; i++) {
+            int digit = Character.getNumericValue(fullCode.charAt(i));
+            verifySum += digit * (i % 2 == 0 ? 1 : 3);
+        }
+        assertThat(verifySum % 10)
+                .as("La suma GS1 del codigo completo '%s' debe ser divisible por 10", fullCode)
+                .isZero();
+    }
+
+    @Test
+    void calculateEan13CheckDigit_invalidLength_throwsIllegalArgument() {
+        assertThatThrownBy(() -> VariantService.calculateEan13CheckDigit("123"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

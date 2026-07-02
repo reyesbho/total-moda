@@ -36,11 +36,29 @@
 ║  │ size         │    │ url           │    │  discounts  │       └────────────┘  ║
 ║  │ color        │    │ order         │    │─────────────│                       ║
 ║  │ sku (UNIQUE) │    └───────────────┘    │ product_id? │──►(products.id)       ║
-║  │ price_ovrd   │                         │ category_id?│──►(categories.id)     ║
+║  │ barcode(UQ)? │                         │ category_id?│──►(categories.id)     ║
+║  │ price_ovrd   │                         │ subcat_id?  │──►(subcategories.id)  ║
 ║  └──────────────┘                         │ type(CHECK) │                       ║
 ║         │                                 │ amount/pct  │                       ║
 ║         │ (variant_id cruzado por app)    │ valid dates │                       ║
 ║         ▼                                 └─────────────┘                       ║
+╚══════════════════════════════════════════════════════════════════════════════════╝
+
+╔══════════════════════════════════════════════════════════════════════════════════╗
+║  SCHEMA: images                                                                  ║
+║                                                                                  ║
+║  ┌───────────────────────────┐                                                  ║
+║  │          images           │                                                  ║
+║  │───────────────────────────│                                                  ║
+║  │ id (PK)                   │                                                  ║
+║  │ entity_type (CHECK)       │  PRODUCT | VARIANT | BRAND | USER_AVATAR         ║
+║  │ entity_id (UUID)          │──► (sin FK física — resuelto por el llamador)    ║
+║  │ url                       │                                                  ║
+║  │ stored_key                │  ruta del objeto en S3                          ║
+║  │ content_type, size_bytes  │                                                  ║
+║  │ uploaded_by (user_id)     │                                                  ║
+║  │ active (soft delete)      │  false = ocultado, objeto S3 se conserva        ║
+║  └───────────────────────────┘                                                  ║
 ╚══════════════════════════════════════════════════════════════════════════════════╝
          │
          │ (UUID, sin FK física — resuelto por inventory service)
@@ -270,6 +288,18 @@ CREATE INDEX idx_variants_product ON products.variants (product_id);
 CREATE INDEX idx_variants_sku     ON products.variants (sku);
 
 -- ------------------------------------------------------------
+-- V8: código de barras físico para escaneo en el POS.
+-- Nullable (variantes existentes no tienen código asignado) y único.
+-- Índice parcial (solo filas no nulas) para no penalizar el caso común.
+-- ------------------------------------------------------------
+ALTER TABLE products.variants
+    ADD COLUMN barcode VARCHAR(50) NULL,
+    ADD CONSTRAINT uq_variants_barcode UNIQUE (barcode);
+
+CREATE INDEX idx_variants_barcode ON products.variants (barcode)
+    WHERE barcode IS NOT NULL;
+
+-- ------------------------------------------------------------
 -- Tabla: products.images
 -- Se normaliza en tabla separada para soportar múltiples
 -- imágenes por producto con orden de visualización definido.
@@ -341,6 +371,43 @@ CREATE INDEX idx_discounts_category  ON products.discounts (category_id)
 CREATE INDEX idx_discounts_validity  ON products.discounts (valid_from, valid_until)
     WHERE active = TRUE;
 ```
+
+---
+
+### Schema: `images`
+
+```sql
+-- ============================================================
+-- SCHEMA: images
+-- Responsabilidad: metadatos de archivos subidos a AWS S3.
+-- entity_id referencia products.products / variants / brands o
+-- auth.users, pero sin FK física — cada llamador es responsable
+-- de la integridad (misma convención que el resto del sistema).
+-- ============================================================
+CREATE SCHEMA IF NOT EXISTS images;
+
+CREATE TABLE images.images (
+    id                UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+    url               VARCHAR(1000) NOT NULL,          -- URL pública del objeto en S3
+    original_filename VARCHAR(500)  NOT NULL,
+    stored_key        VARCHAR(1000) NOT NULL UNIQUE,   -- ruta del objeto dentro del bucket
+    content_type      VARCHAR(100)  NOT NULL,          -- image/jpeg | image/png | image/webp | image/x-icon
+    size_bytes        BIGINT        NOT NULL CHECK (size_bytes > 0),
+    entity_type       VARCHAR(50)   NOT NULL,          -- PRODUCT | VARIANT | BRAND | USER_AVATAR
+    entity_id         UUID          NOT NULL,
+    uploaded_by       UUID          NOT NULL,          -- auth.users.id
+    uploaded_at       TIMESTAMPTZ   NOT NULL DEFAULT now(),
+    active            BOOLEAN       NOT NULL DEFAULT TRUE,   -- soft delete
+    deleted_at        TIMESTAMPTZ
+);
+
+-- Consultas típicas: "todas las imágenes activas de esta entidad"
+CREATE INDEX idx_images_entity ON images.images (entity_type, entity_id)
+    WHERE active = TRUE;
+CREATE INDEX idx_images_uploaded_by ON images.images (uploaded_by);
+```
+
+> **Nota:** `DELETE /api/v1/images/{id}` solo marca `active = FALSE` — el objeto en S3 no se borra, para no romper enlaces ya referenciados por otros servicios.
 
 ---
 
@@ -612,6 +679,12 @@ JWT es stateless por diseño, pero en un POS se necesita revocar el token de un 
 
 ### 8. `ticket_number` separado del UUID de `sales`
 El UUID es el identificador técnico interno. El `ticket_number` es el identificador legible que se imprime en el comprobante (ej: `TM-2026-000142`). Se genera con `LPAD(nextval('sales.ticket_number_seq')::text, 6, '0')`.
+
+### 9. `variants.barcode` nullable y único (V8)
+Agregado para soportar escaneo físico en el POS sin romper compatibilidad: las variantes existentes quedan con `barcode = NULL` tras la migración. El índice es parcial (`WHERE barcode IS NOT NULL`) para no penalizar el caso común de variantes sin código asignado. Distinto del `sku`: el `sku` es interno/generado por el negocio, el `barcode` es el código físico impreso en la etiqueta (EAN-13, UPC-A, etc.) y puede quedar sin asignar indefinidamente.
+
+### 10. `images.images` como servicio de metadatos, no de archivos
+El binario vive en S3; la tabla solo guarda `url`, `stored_key` y metadatos. `DELETE` es un soft delete (`active = FALSE`) — el objeto en S3 se conserva para no romper URLs ya usadas en `products.images.url` u otras referencias externas.
 
 ---
 

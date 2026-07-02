@@ -2,3 +2,4 @@
 - [image-service implementation](project_image_service.md) — Port 8086, S3 integration, soft-delete, routing decisions
 - [product-service image loading strategy](project_product_images.md) — @BatchSize for lists, JOIN FETCH for detail; ProductSummaryResponse includes primaryImageUrl + images
 - [product-service variant search endpoint](project_variant_search.md) — GET /api/v1/products/variants/search, JPQL JOIN FETCH para paginación, @Validated para @RequestParam validation
+- [product-service barcode support](project_barcode_variant.md) — V8 migration, EAN-13 gen algorithm, GET barcode/{code} + POST generate, Feign compatibility notes

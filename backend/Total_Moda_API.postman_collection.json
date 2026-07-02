@@ -546,7 +546,7 @@
                 { "key": "sort", "value": "sku,asc", "disabled": true }
               ]
             },
-            "description": "Devuelve variantes activas de productos activos cuyo nombre contenga el texto indicado. Responde con Page<VariantSearchResponse> que incluye id, sku, size, color, effectivePrice, active, productId, productName, basePrice."
+            "description": "Devuelve variantes activas de productos activos cuyo nombre contenga el texto indicado. Responde con Page<VariantSearchResponse> que incluye id, sku, size, color, effectivePrice, active, productId, productName, basePrice (no incluye barcode; para buscar por código de barras usar GET /api/v1/variants/barcode/{code})."
           }
         },
         {
@@ -574,6 +574,24 @@
           }
         },
         {
+          "name": "Obtener por código de barras",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/variants/barcode/1234567890123", "host": ["{{base_url}}"], "path": ["api","v1","variants","barcode","1234567890123"] },
+            "description": "Busca una variante por su código de barras físico (EAN-13, UPC-A, Code128). Caso de uso principal: el cajero escanea un producto en el POS. Devuelve VariantDetailResponse con variantId, productId, productName, size, color, sku, barcode, effectivePrice, active."
+          }
+        },
+        {
+          "name": "Generar código de barras EAN-13",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/barcodes/generate", "host": ["{{base_url}}"], "path": ["api","v1","barcodes","generate"] },
+            "description": "Genera un código EAN-13 aleatorio bajo demanda sin persistirlo. Devuelve { barcode: string }. Útil para obtener un código antes de crear la variante."
+          }
+        },
+        {
           "name": "Crear variante (ADMIN)",
           "event": [
             {
@@ -593,7 +611,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"priceOverride\": null,\n  \"active\": true\n}"
+              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"barcode\": null,\n  \"priceOverride\": null,\n  \"active\": true\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/variants", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","variants"] }
           }
@@ -605,7 +623,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"size\": \"XL\",\n  \"color\": \"Rojo\",\n  \"sku\": \"BLU-FLO-XL-ROJ\",\n  \"priceOverride\": 75.00,\n  \"active\": true\n}"
+              "raw": "{\n  \"size\": \"XL\",\n  \"color\": \"Rojo\",\n  \"sku\": \"BLU-FLO-XL-ROJ\",\n  \"barcode\": null,\n  \"priceOverride\": 75.00,\n  \"active\": true\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/variants", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","variants"] }
           }
@@ -617,7 +635,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul Marino\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"priceOverride\": 85.00,\n  \"active\": true\n}"
+              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul Marino\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"barcode\": null,\n  \"priceOverride\": 85.00,\n  \"active\": true\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/variants/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api","v1","variants","{{variant_id}}"] }
           }

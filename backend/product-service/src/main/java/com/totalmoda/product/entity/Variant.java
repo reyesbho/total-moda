@@ -35,6 +35,10 @@ public class Variant {
     @Column(nullable = false, unique = true, length = 100)
     private String sku;
 
+    // NULL = sin codigo de barras asignado (EAN-13, UPC, Code128, etc.)
+    @Column(name = "barcode", unique = true, length = 50)
+    private String barcode;
+
     // NULL = usa base_price del producto
     @Column(name = "price_override", precision = 12, scale = 2)
     private BigDecimal priceOverride;

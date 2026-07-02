@@ -1,6 +1,7 @@
 package com.totalmoda.product.controller;
 
 import com.totalmoda.product.dto.request.VariantRequest;
+import com.totalmoda.product.dto.response.BarcodeResponse;
 import com.totalmoda.product.dto.response.VariantDetailResponse;
 import com.totalmoda.product.dto.response.VariantSearchResponse;
 import com.totalmoda.product.service.VariantService;
@@ -45,6 +46,25 @@ public class VariantController {
     @GetMapping("/api/v1/variants/sku/{sku}")
     public VariantDetailResponse getBySku(@PathVariable String sku) {
         return variantService.getBySku(sku);
+    }
+
+    /**
+     * Busca una variante por su codigo de barras fisico.
+     * Caso de uso principal: el cajero escanea un producto en el POS y el sistema
+     * resuelve la variante y su precio efectivo sin necesidad de conocer el SKU o ID.
+     *
+     * Acceso publico autenticado (cualquier rol incluido CAJERO).
+     * No requiere @PreAuthorize adicional porque el Gateway ya valida el JWT.
+     */
+    @GetMapping("/api/v1/variants/barcode/{code}")
+    public VariantDetailResponse getByBarcode(@PathVariable String code) {
+        return variantService.getByBarcode(code);
+    }
+
+    /** Genera un codigo EAN-13 aleatorio bajo demanda. No persiste nada. */
+    @GetMapping("/api/v1/barcodes/generate")
+    public BarcodeResponse generateBarcode() {
+        return variantService.generateRandomBarcode();
     }
 
     @PostMapping("/api/v1/products/{productId}/variants")

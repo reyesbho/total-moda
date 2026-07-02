@@ -27,6 +27,11 @@ public interface VariantRepository extends JpaRepository<Variant, UUID> {
 
     boolean existsBySku(String sku);
 
+    @EntityGraph(attributePaths = "product")
+    Optional<Variant> findByBarcode(String barcode);
+
+    boolean existsByBarcode(String barcode);
+
     // JOIN explícito necesario para filtrar por campos de Product dentro de Pageable;
     // @EntityGraph no es compatible con paginación cuando hay colecciones en el grafo.
     @Query("""

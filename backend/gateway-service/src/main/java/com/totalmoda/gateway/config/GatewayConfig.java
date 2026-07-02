@@ -88,6 +88,11 @@ public class GatewayConfig {
                         .filters(f -> f.filter(jwtFilter))
                         .uri(productServiceUrl))
 
+                .route("product-service-barcodes", r -> r
+                        .path("/api/v1/barcodes/**")
+                        .filters(f -> f.filter(jwtFilter))
+                        .uri(productServiceUrl))
+
                 .route("product-service-discounts", r -> r
                         .path("/api/v1/discounts/**")
                         .filters(f -> f.filter(jwtFilter))

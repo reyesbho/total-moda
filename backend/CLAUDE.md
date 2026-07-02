@@ -42,6 +42,7 @@ mvn clean verify                                    # Full build + checks
 | **inventory-service** | 8083 | Stock tracking, audit log of movements, atomic decrements | `inventory` |
 | **sales-service** | 8084 | Sales lifecycle, snapshots, payment processing, returns | `sales` |
 | **report-service** | 8085 | Excel export (sales, top products, stock) via Apache POI | — (reads other services) |
+| **image-service** | 8086 | Uploads image files to AWS S3, stores metadata keyed by `entityType` + `entityId` | `images` |
 
 All services register with Eureka. Service-to-service calls use direct URLs (configured via env vars), not Eureka-resolved names.
 
@@ -135,12 +136,15 @@ Each service sets `spring.jpa.properties.hibernate.default_schema: <schema>` and
 | `products` | `brands`, `categories`, `subcategories`, `products`, `variants`, `images`, `discounts` |
 | `inventory` | `stocks`, `inventory_entries` |
 | `sales` | `sales`, `sale_items`, `returns` |
+| `images` | `images` (metadata only — binary files live in S3) |
 
 ### Notable Design Decisions
 - `price_override` on variants is nullable — `NULL` means use the product's `base_price`
 - `inventory.inventory_entries` is an immutable audit log; never UPDATE or DELETE rows
 - `auth.sessions` stores `jti` (JWT ID) to enable per-token revocation without invalidating all user sessions
 - `ticket_number` in sales is a human-readable sequence separate from the UUID primary key
+- `variants.barcode` is nullable and unique — supports POS barcode scanning (cashier scans a physical product, `GET /api/v1/variants/barcode/{code}` resolves the variant without needing the SKU/UUID). `GET /api/v1/barcodes/generate` generates a random EAN-13 on demand without persisting it
+- `images` schema holds only metadata (URL, `storedKey`, content type, size); actual files live in an S3 bucket. Rows are soft-deleted (`active = false`) on `DELETE` — the S3 object is not removed, to avoid breaking already-referenced links
 
 ---
 
@@ -201,6 +205,9 @@ mvn test -Dgroups=integration    # Integration tests only
 | `SALES_SERVICE_URL` | report | `http://sales-service:8084` |
 | `AUTH_SERVICE_URL` | gateway | `http://auth-service:8081` |
 | `SPRING_PROFILES_ACTIVE` | all | `dev` (default) or `prod` |
+| `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | image-service | S3 credentials |
+| `AWS_REGION` | image-service | Default `us-east-1` |
+| `AWS_BUCKET_NAME` | image-service | Default `totalmoda-images` |
 
 ---
 

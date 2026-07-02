@@ -11,8 +11,9 @@
 7. [inventory-service](#inventory-service)
 8. [sales-service](#sales-service)
 9. [report-service](#report-service)
-10. [Docker Compose — Definición de Servicios](#docker-compose)
-11. [Variables de Entorno — Referencia Completa](#variables-de-entorno)
+10. [image-service](#image-service)
+11. [Docker Compose — Definición de Servicios](#docker-compose)
+12. [Variables de Entorno — Referencia Completa](#variables-de-entorno)
 
 ---
 
@@ -47,24 +48,24 @@
                         │  • Enruta por prefijo /api/v1/   │
                         │  • Valida JWT (excepto /public/)  │
                         │  • Inyecta X-User-Id, X-User-Role │
-                        └──┬──────┬──────┬──────┬─────────┘
-                           │      │      │      │
-              ┌────────────▼─┐ ┌──▼───┐ ┌▼────┐ ┌▼──────────┐
-              │ auth-service  │ │prod- │ │inv- │ │sales-     │
-              │    :8081      │ │svc   │ │svc  │ │service    │
-              │               │ │:8082 │ │:8083│ │:8084      │
-              └───────────────┘ └──┬───┘ └──┬──┘ └─────┬─────┘
-                                   │        │           │
-                                   └────────┤           │
-                                            │    ┌──────▼──────┐
-                                            │    │report-svc   │
-                                            └────│   :8085     │
-                                                 └─────────────┘
-                                   ┌─────────────────────────┐
-                                   │  PostgreSQL :5432        │
-                                   │  schemas: auth, products,│
-                                   │  inventory, sales        │
-                                   └─────────────────────────┘
+                        └──┬──────┬──────┬──────┬──────────┬┘
+                           │      │      │      │           │
+              ┌────────────▼─┐ ┌──▼───┐ ┌▼────┐ ┌▼──────────┐ ┌────────────┐
+              │ auth-service  │ │prod- │ │inv- │ │sales-     │ │image-      │
+              │    :8081      │ │svc   │ │svc  │ │service    │ │service     │
+              │               │ │:8082 │ │:8083│ │:8084      │ │:8086 ──► S3│
+              └───────────────┘ └──┬───┘ └──┬──┘ └─────┬─────┘ └─────┬──────┘
+                                   │        │           │             │
+                                   └────────┤           │             │
+                                            │    ┌──────▼──────┐      │
+                                            │    │report-svc   │      │
+                                            └────│   :8085     │      │
+                                                 └─────────────┘      │
+                                   ┌───────────────────────────────┐  │
+                                   │  PostgreSQL :5432              │◄─┘
+                                   │  schemas: auth, products,      │
+                                   │  inventory, sales, images      │
+                                   └─────────────────────────────────┘
 ```
 
 ### Tabla de puertos y prefijos de ruta
@@ -78,6 +79,7 @@
 | inventory-service | 8083 | `/api/v1/inventory` | `inventory` |
 | sales-service | 8084 | `/api/v1/sales` | `sales` |
 | report-service | 8085 | `/api/v1/reports` | — (lee otros servicios) |
+| image-service | 8086 | `/api/v1/images` | `images` |
 
 ---
 
@@ -439,6 +441,7 @@ app:
 - Catálogo público de solo lectura (sin autenticación) en rutas `/api/v1/public/products/**`.
 - Resolución de descuentos aplicables a un producto/variante en un momento dado (consumido por sales-service).
 - Verificación de existencia de variante y consulta de precio efectivo (consumido por sales-service).
+- Resolución de variante por código de barras físico (`barcode`, nullable/único) para escaneo en el POS, y generación de códigos EAN-13 aleatorios bajo demanda.
 
 ### Dependencias Maven
 
@@ -550,6 +553,8 @@ com.totalmoda.product
 | GET | `/api/v1/products/{id}/variants` | Cualquiera | Lista variantes del producto |
 | PUT | `/api/v1/products/variants/{variantId}` | ADMIN | Actualiza variante |
 | GET | `/api/v1/products/variants/{variantId}` | Cualquiera | Detalle variante (precio efectivo, activo) |
+| GET | `/api/v1/variants/barcode/{code}` | Cualquiera | Resuelve variante por código de barras físico (escaneo POS) |
+| GET | `/api/v1/barcodes/generate` | Cualquiera | Genera un EAN-13 aleatorio sin persistir (utilidad previa a crear/editar variante) |
 | GET | `/api/v1/products/variants/{variantId}/applicable-discount` | Interna | Descuento aplicable a variante (para sales-service) |
 | GET | `/api/v1/products/discounts` | ADMIN | Lista descuentos |
 | POST | `/api/v1/products/discounts` | ADMIN | Crea descuento |
@@ -1007,7 +1012,123 @@ feign:
 
 ---
 
-## 10. Docker Compose — Definición de Servicios
+## 10. image-service
+
+### Responsabilidad y límites
+
+- Sube archivos de imagen (jpeg, png, webp, ico) a un bucket AWS S3 y persiste sus metadatos en `images.images`.
+- Asocia cada imagen a una entidad del sistema vía `entityType` (`PRODUCT`, `VARIANT`, `BRAND`, `USER_AVATAR`) + `entityId` (UUID), sin FK física — la integridad es responsabilidad del llamador.
+- Es un servicio de dos pasos con product-service: primero se sube el archivo aquí para obtener la `url`, luego esa `url` se registra en `products.images` vía `POST /api/v1/products/{productId}/images`.
+- `DELETE` es un soft delete (`active = false`); el objeto en S3 no se elimina para no romper enlaces ya usados por otros servicios.
+- Límite de tamaño: 5 MB por archivo. Valida `Content-Type` contra una lista blanca.
+- Lectura (`GET`) es pública; escritura requiere JWT (`ADMIN`/`CAJERO` para subir, solo `ADMIN` para eliminar).
+
+### Dependencias Maven
+
+```xml
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.postgresql</groupId>
+        <artifactId>postgresql</artifactId>
+        <scope>runtime</scope>
+    </dependency>
+    <dependency>
+        <groupId>org.flywaydb</groupId>
+        <artifactId>flyway-core</artifactId>
+    </dependency>
+    <!-- AWS SDK v2 para S3 -->
+    <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>s3</artifactId>
+    </dependency>
+</dependencies>
+```
+
+### Estructura de paquetes
+
+```
+com.totalmoda.image
+├── config/
+│   ├── JpaConfig.java              # search_path=images
+│   ├── S3Config.java               # bean S3Client
+│   └── SecurityConfig.java         # GatewayHeaderAuthFilter, permite GET sin auth
+├── controller/
+│   └── ImageController.java        # upload, list, get, delete
+├── service/
+│   ├── ImageService.java           # upload (valida tipo/tamaño), list, softDelete
+│   └── S3StorageService.java       # putObject, buildPublicUrl
+├── repository/
+│   └── ImageRepository.java        # findByEntityTypeAndEntityIdAndActiveTrue
+├── entity/
+│   └── Image.java                  # @Table(schema="images", name="images")
+├── dto/
+│   └── response/
+│       └── ImageResponse.java      # { id, url, originalFilename, storedKey, contentType, sizeBytes, entityType, entityId, uploadedBy, uploadedAt, active }
+└── exception/
+    ├── GlobalExceptionHandler.java
+    ├── UnsupportedFileTypeException.java   # 415
+    └── FileTooLargeException.java          # 413
+```
+
+### Endpoints REST
+
+| Método | Ruta | Auth | Rol | Descripción |
+|--------|------|------|-----|-------------|
+| POST | `/api/v1/images/upload` | Sí | ADMIN, CAJERO | Sube archivo a S3 (multipart/form-data) y registra metadatos |
+| GET | `/api/v1/images` | No | — | Lista imágenes activas por `entityType` + `entityId` |
+| GET | `/api/v1/images/{id}` | No | — | Detalle de una imagen activa |
+| DELETE | `/api/v1/images/{id}` | Sí | ADMIN | Soft delete (`active = false`); el objeto S3 se conserva |
+
+### OpenFeign clients consumidos
+
+Ninguno. image-service es un productor de datos consumido indirectamente por product-service (vía la `url` que el frontend registra manualmente en el paso 2 del flujo de imágenes).
+
+### Configuración clave (application.yml)
+
+```yaml
+spring:
+  application:
+    name: image-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:totalmoda}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+  jpa:
+    properties:
+      hibernate:
+        default_schema: images
+  flyway:
+    schemas: images
+
+server:
+  port: ${SERVER_PORT:8086}
+
+aws:
+  access-key-id: ${AWS_ACCESS_KEY_ID}
+  secret-access-key: ${AWS_SECRET_ACCESS_KEY}
+  region: ${AWS_REGION:us-east-1}
+  bucket-name: ${AWS_BUCKET_NAME:totalmoda-images}
+```
+
+---
+
+## 11. Docker Compose — Definición de Servicios
 
 ```yaml
 # Nombres de servicios y variables de entorno clave
@@ -1100,20 +1221,36 @@ services:
       - sales-service
       - inventory-service
       - product-service
+
+  image-service:
+    build: ./image-service
+    ports:
+      - "8086:8086"
+    environment:
+      DB_HOST: postgres
+      DB_NAME: totalmoda
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-totalmoda-images}
+    depends_on:
+      - postgres
 ```
 
 ---
 
-## 11. Variables de Entorno — Referencia Completa
+## 12. Variables de Entorno — Referencia Completa
 
 | Variable | Usado en | Descripción | Valor ejemplo |
 |----------|----------|-------------|---------------|
 | `EUREKA_HOST` | todos los servicios | Host del servidor Eureka | `eureka-server` |
 | `EUREKA_HOSTNAME` | eureka-server | Hostname propio del servidor Eureka | `eureka-server` |
-| `DB_HOST` | auth, product, inventory, sales | Host de PostgreSQL | `postgres` |
-| `DB_NAME` | auth, product, inventory, sales | Nombre de la base de datos | `totalmoda` |
-| `DB_USER` | auth, product, inventory, sales | Usuario de PostgreSQL | `totalmoda_user` |
-| `DB_PASSWORD` | auth, product, inventory, sales | Contraseña de PostgreSQL | *(secreto)* |
+| `DB_HOST` | auth, product, inventory, sales, image | Host de PostgreSQL | `postgres` |
+| `DB_NAME` | auth, product, inventory, sales, image | Nombre de la base de datos | `totalmoda` |
+| `DB_USER` | auth, product, inventory, sales, image | Usuario de PostgreSQL | `totalmoda_user` |
+| `DB_PASSWORD` | auth, product, inventory, sales, image | Contraseña de PostgreSQL | *(secreto)* |
 | `JWT_SECRET` | gateway, auth | Clave HMAC-SHA256 para firmar/verificar JWT (min 32 chars) | *(secreto)* |
 | `JWT_EXPIRATION_MS` | auth | Tiempo de expiración del token en milisegundos | `86400000` |
 | `PRODUCT_SERVICE_URL` | sales | URL interna del product-service | `http://product-service:8082` |
@@ -1121,4 +1258,8 @@ services:
 | `SALES_SERVICE_URL` | report | URL interna del sales-service | `http://sales-service:8084` |
 | `AUTH_SERVICE_URL` | gateway | URL interna del auth-service (validación JTI) | `http://auth-service:8081` |
 | `SPRING_PROFILES_ACTIVE` | todos | Perfil activo (`dev`, `prod`) | `prod` |
-| `SERVER_PORT` | cada servicio | Puerto de escucha (override opcional) | `8081`–`8085` |
+| `SERVER_PORT` | cada servicio | Puerto de escucha (override opcional) | `8081`–`8086` |
+| `AWS_ACCESS_KEY_ID` | image-service | Credencial de acceso a S3 | *(secreto)* |
+| `AWS_SECRET_ACCESS_KEY` | image-service | Credencial secreta de S3 | *(secreto)* |
+| `AWS_REGION` | image-service | Región del bucket S3 | `us-east-1` |
+| `AWS_BUCKET_NAME` | image-service | Nombre del bucket S3 | `totalmoda-images` |
