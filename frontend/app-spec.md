@@ -233,28 +233,49 @@ Dashboard
 
 ### 5.2 Nueva Venta — POS (`/#/admin/sales/new`)
 
-Flujo de 3 pasos en una sola página:
+Pantalla única — sin pasos secuenciales. Método de pago, escaneo/búsqueda de productos,
+tabla de ítems y resumen con total conviven en la misma vista.
 
 ```
 POSPage
-  ├── Step 1: Método de pago
-  │     RadioGroup: CASH · CARD · CHECK
-  │     Button "Crear venta"  → POST /api/v1/sales
+  ├── Panel "Método de pago" + notas (visible desde el inicio)
+  │     RadioGroup: CASH · CARD · CHECK  +  Input notas (opcional)
+  │     Se bloquea (disabled) en cuanto existe una venta DRAFT — el backend no permite
+  │     modificar paymentMethod después de creada la venta, así que en cuanto hay saleId
+  │     el selector queda fijo, con nota "No se puede cambiar una vez iniciada la venta"
+  │     y enlace "Cancelar venta para elegir otro" (dispara cancelSale)
   │
-  ├── Step 2: Agregar productos (una vez creada la venta en DRAFT)
-  │     ├── SearchBar de variantes (por SKU o nombre)
-  │     │     → lista de sugerencias con nombre, talla, color, precio
-  │     │     → click agrega al carrito (POST /api/v1/sales/:id/items)
-  │     ├── Tabla de ítems
-  │     │     columnas: Producto · Talla · Color · Precio unit. · Cant. · Subtotal · [X]
-  │     │     [X] → DELETE /api/v1/sales/:saleId/items/:itemId
-  │     └── Total prominente (text-3xl font-bold)
+  ├── Card "Escanear código de barras"
+  │     Input con autofoco permanente (se re-enfoca tras cada escaneo, éxito o error)
+  │     Enter o botón "Agregar" → GET /api/v1/variants/barcode/:code
+  │       → agrega automáticamente el ítem a la venta (toast de confirmación);
+  │         si el código no existe, muestra el error y mantiene el foco para reintentar
   │
-  └── Step 3: Confirmar o cancelar
-        ├── Button "Completar venta" → POST /api/v1/sales/:id/complete
-        └── Button "Cancelar venta"  → POST /api/v1/sales/:id/cancel
+  ├── Card "Buscar por nombre"
+  │     SearchBar de variantes por nombre de producto
+  │       → GET /api/v1/products/variants/search?productName=
+  │     Resultados con nombre, talla, color, precio — click "Agregar"
+  │
+  ├── Card "Ítems de la venta"
+  │     Tabla: Producto · Talla · Color · SKU · Precio unit. · Subtotal · [X]
+  │     [X] → DELETE /api/v1/sales/:saleId/items/:itemId
+  │
+  └── Panel "Resumen de venta" (sidebar sticky)
+        Total (text-3xl font-bold text-gray-900) + cantidad de artículos
+        Badge de método de pago (mismo patrón pastel que el status de venta)
+        Button "Completar venta" → POST /api/v1/sales/:id/complete
+        Button "Cancelar venta"  → POST /api/v1/sales/:id/cancel
               (variant="destructive", pide confirmación en dialog)
 ```
+
+**Creación perezosa de la venta:** no hay paso previo de "Crear venta". El draft
+(`POST /api/v1/sales`, con el `paymentMethod` seleccionado hasta ese momento) se crea
+automáticamente al agregar el primer producto, ya sea por escaneo o por búsqueda. Mientras
+`saleId` no exista, el ítem elegido queda en espera y se agrega en cuanto el draft se crea.
+
+**Reanudar venta:** el query param `?saleId=` (usado desde "Continuar venta" en
+`SalesListPage` / `SaleDetailPage`) carga un DRAFT existente — su `paymentMethod` ya
+viene fijo desde el backend y el selector se muestra bloqueado desde el inicio.
 
 ### 5.3 Historial de Ventas
 
@@ -322,9 +343,11 @@ ProductFormPage
         │     │     └── Switch Activo
         │     └── Card "Variantes"
         │           ├── Tabla de variantes existentes
-        │           │     columnas: Talla · Color · SKU · Precio override · Activo · [Editar] [Eliminar]
+        │           │     columnas: Talla · Color · SKU · Código de barras · Precio override · Activo · [Editar] [Eliminar]
         │           └── Button "+ Agregar variante" (abre Dialog/Sheet inline)
-        │                 Campos: Talla · Color · SKU · Precio override · Activo
+        │                 Campos: Talla · Color · SKU · Código de barras (opcional) · Precio override · Activo
+        │                   Botón "Generar" junto al campo código de barras → GET /api/v1/barcodes/generate
+        │                   (autocompleta un EAN-13 aleatorio; no persiste hasta guardar la variante)
         └── Columna 3 (sidebar)
               ├── Card "Imágenes"
               │     ├── Lista de imágenes (thumbnail + URL + isPrimary + [X])
@@ -336,13 +359,15 @@ ProductFormPage
 
 **API (create):**
 1. `POST /api/v1/products` → obtiene `productId`
-2. `POST /api/v1/products/:id/variants` × N
+2. `POST /api/v1/products/:id/variants` × N   (`barcode` opcional; único si se envía)
 3. `POST /api/v1/products/:id/images` × N
 
 **API (edit):**
 - `GET /api/v1/products/:id` (prefill)
 - `PUT /api/v1/products/:id`
-- variantes/imágenes: CRUD individual
+- variantes/imágenes: CRUD individual — nota: `PUT /api/v1/variants/:id` reemplaza el
+  recurso completo; si `barcode` se omite o se envía `null`, se elimina el código
+  existente (por eso el formulario siempre envía el valor actual explícito)
 
 ### 5.7 Categorías (`/#/admin/categories`)
 

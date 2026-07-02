@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { ArrowLeft, Plus, Pencil, Trash2 } from 'lucide-react'
+import { ArrowLeft, Plus, Pencil, Trash2, Barcode, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -37,6 +37,7 @@ import {
   useDeleteVariant,
   useDeleteImage,
   useUploadAndRegisterImage,
+  useGenerateBarcode,
 } from '@/admin/hooks/useProductMutations'
 import { currencyFormatter } from '@/lib/utils'
 import type { ProductVariant } from '@/interfaces'
@@ -81,17 +82,20 @@ interface VariantDialogProps {
 }
 
 function VariantDialog({ open, onClose, onSave, initial, isSaving }: VariantDialogProps) {
-  const { register, handleSubmit, reset, formState: { errors } } = useForm<VariantBody>({
+  const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm<VariantBody>({
     defaultValues: initial
       ? {
           size: initial.size,
           color: initial.color,
           sku: initial.sku,
+          barcode: initial.barcode ?? '',
           priceOverride: initial.priceOverride ?? undefined,
           active: initial.active,
         }
-      : { size: '', color: '', sku: '', active: true },
+      : { size: '', color: '', sku: '', barcode: '', active: true },
   })
+
+  const generateBarcode = useGenerateBarcode()
 
   // Reset when dialog opens/closes
   useState(() => { reset() })
@@ -99,6 +103,7 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving }: VariantDial
   function onSubmit(values: VariantBody) {
     onSave({
       ...values,
+      barcode: values.barcode?.trim() ? values.barcode.trim() : null,
       priceOverride: values.priceOverride ? Number(values.priceOverride) : undefined,
     })
   }
@@ -138,6 +143,34 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving }: VariantDial
               placeholder="SKU-001"
             />
             {errors.sku && <p className="text-xs text-destructive">{errors.sku.message}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="v-barcode">Código de barras (opcional)</Label>
+            <div className="flex gap-2">
+              <Input
+                id="v-barcode"
+                {...register('barcode')}
+                placeholder="EAN-13, UPC-A..."
+                className="font-mono"
+              />
+              <Button
+                type="button"
+                variant="outline"
+                disabled={generateBarcode.isPending}
+                onClick={() => {
+                  generateBarcode.mutate(undefined, {
+                    onSuccess: (barcode) => setValue('barcode', barcode),
+                  })
+                }}
+              >
+                {generateBarcode.isPending ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Barcode className="h-4 w-4" />
+                )}
+                Generar
+              </Button>
+            </div>
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="v-price">Precio override (opcional)</Label>
@@ -510,6 +543,7 @@ export default function ProductFormPage() {
                       <TableHead>Talla</TableHead>
                       <TableHead>Color</TableHead>
                       <TableHead>SKU</TableHead>
+                      <TableHead>Código de barras</TableHead>
                       <TableHead>Precio override</TableHead>
                       <TableHead>Estado</TableHead>
                       <TableHead className="w-20">Acciones</TableHead>
@@ -528,6 +562,9 @@ export default function ProductFormPage() {
                           <TableCell>{v.size}</TableCell>
                           <TableCell>{v.color}</TableCell>
                           <TableCell>{v.sku}</TableCell>
+                          <TableCell className="font-mono text-xs text-gray-500">
+                            {v.barcode || '—'}
+                          </TableCell>
                           <TableCell>
                             {priceOverride != null ? currencyFormatter(priceOverride) : '—'}
                           </TableCell>

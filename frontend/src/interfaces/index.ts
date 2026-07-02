@@ -56,6 +56,7 @@ export interface ProductVariant {
   size: string
   color: string
   sku: string
+  barcode: string | null
   priceOverride: number | null
   effectivePrice: number
   active: boolean
@@ -105,6 +106,7 @@ export interface VariantDetail {
   size: string
   color: string
   sku: string
+  barcode: string | null
   effectivePrice: number
   active: boolean
 }

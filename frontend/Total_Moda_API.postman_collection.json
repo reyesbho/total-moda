@@ -15,7 +15,8 @@
     { "key": "brand_id",        "value": "1",                     "type": "string" },
     { "key": "discount_id",     "value": "1",                     "type": "string" },
     { "key": "user_id",         "value": "",                      "type": "string" },
-    { "key": "image_id",        "value": "",                      "type": "string" }
+    { "key": "image_id",        "value": "",                      "type": "string" },
+    { "key": "image_url",       "value": "",                      "type": "string" }
   ],
   "auth": {
     "type": "bearer",
@@ -96,6 +97,14 @@
             "header": [],
             "url": { "raw": "{{base_url}}/api/v1/auth/validate", "host": ["{{base_url}}"], "path": ["api","v1","auth","validate"] }
           }
+        },
+        {
+          "name": "Mi perfil (me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/auth/me", "host": ["{{base_url}}"], "path": ["api","v1","auth","me"] }
+          }
         }
       ]
     },
@@ -108,7 +117,23 @@
           "request": {
             "method": "GET",
             "header": [],
-            "url": { "raw": "{{base_url}}/api/v1/users", "host": ["{{base_url}}"], "path": ["api","v1","users"] }
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/users?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","auth","users"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener usuario por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/auth/users/{{user_id}}", "host": ["{{base_url}}"], "path": ["api","v1","auth","users","{{user_id}}"] }
           }
         },
         {
@@ -131,9 +156,9 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"cajero1@totalmoda.com\",\n  \"password\": \"Cajero@1234\",\n  \"name\": \"Juan Pérez\",\n  \"roleName\": \"CAJERO\"\n}"
+              "raw": "{\n  \"email\": \"cajero1@totalmoda.com\",\n  \"password\": \"Cajero@1234\",\n  \"fullName\": \"Juan Pérez\",\n  \"role\": \"CAJERO\"\n}"
             },
-            "url": { "raw": "{{base_url}}/api/v1/users", "host": ["{{base_url}}"], "path": ["api","v1","users"] }
+            "url": { "raw": "{{base_url}}/api/v1/auth/users", "host": ["{{base_url}}"], "path": ["api","v1","auth","users"] }
           }
         },
         {
@@ -143,17 +168,17 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"cajero1@totalmoda.com\",\n  \"name\": \"Juan Pérez Actualizado\",\n  \"roleName\": \"CAJERO\",\n  \"active\": true\n}"
+              "raw": "{\n  \"fullName\": \"Juan Pérez Actualizado\",\n  \"role\": \"CAJERO\"\n}"
             },
-            "url": { "raw": "{{base_url}}/api/v1/users/{{user_id}}", "host": ["{{base_url}}"], "path": ["api","v1","users","{{user_id}}"] }
+            "url": { "raw": "{{base_url}}/api/v1/auth/users/{{user_id}}", "host": ["{{base_url}}"], "path": ["api","v1","auth","users","{{user_id}}"] }
           }
         },
         {
-          "name": "Eliminar usuario",
+          "name": "Desactivar usuario",
           "request": {
-            "method": "DELETE",
+            "method": "PATCH",
             "header": [],
-            "url": { "raw": "{{base_url}}/api/v1/users/{{user_id}}", "host": ["{{base_url}}"], "path": ["api","v1","users","{{user_id}}"] }
+            "url": { "raw": "{{base_url}}/api/v1/auth/users/{{user_id}}/deactivate", "host": ["{{base_url}}"], "path": ["api","v1","auth","users","{{user_id}}","deactivate"] }
           }
         }
       ]
@@ -506,6 +531,25 @@
       "name": "🔢 Variantes",
       "item": [
         {
+          "name": "Buscar por nombre de producto",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/products/variants/search?productName=camisa&page=0&size=20&sort=sku,asc",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","products","variants","search"],
+              "query": [
+                { "key": "productName", "value": "camisa", "description": "Texto a buscar (parcial, case-insensitive). Requerido, no puede ser vacío." },
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" },
+                { "key": "sort", "value": "sku,asc", "disabled": true }
+              ]
+            },
+            "description": "Devuelve variantes activas de productos activos cuyo nombre contenga el texto indicado. Responde con Page<VariantSearchResponse> que incluye id, sku, size, color, effectivePrice, active, productId, productName, basePrice (no incluye barcode; para buscar por código de barras usar GET /api/v1/variants/barcode/{code})."
+          }
+        },
+        {
           "name": "Listar por producto",
           "request": {
             "method": "GET",
@@ -530,6 +574,24 @@
           }
         },
         {
+          "name": "Obtener por código de barras",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/variants/barcode/1234567890123", "host": ["{{base_url}}"], "path": ["api","v1","variants","barcode","1234567890123"] },
+            "description": "Busca una variante por su código de barras físico (EAN-13, UPC-A, Code128). Caso de uso principal: el cajero escanea un producto en el POS. Devuelve VariantDetailResponse con variantId, productId, productName, size, color, sku, barcode, effectivePrice, active."
+          }
+        },
+        {
+          "name": "Generar código de barras EAN-13",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/barcodes/generate", "host": ["{{base_url}}"], "path": ["api","v1","barcodes","generate"] },
+            "description": "Genera un código EAN-13 aleatorio bajo demanda sin persistirlo. Devuelve { barcode: string }. Útil para obtener un código antes de crear la variante."
+          }
+        },
+        {
           "name": "Crear variante (ADMIN)",
           "event": [
             {
@@ -549,7 +611,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"priceOverride\": null,\n  \"active\": true\n}"
+              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"barcode\": null,\n  \"priceOverride\": null,\n  \"active\": true\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/variants", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","variants"] }
           }
@@ -561,7 +623,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"size\": \"XL\",\n  \"color\": \"Rojo\",\n  \"sku\": \"BLU-FLO-XL-ROJ\",\n  \"priceOverride\": 75.00,\n  \"active\": true\n}"
+              "raw": "{\n  \"size\": \"XL\",\n  \"color\": \"Rojo\",\n  \"sku\": \"BLU-FLO-XL-ROJ\",\n  \"barcode\": null,\n  \"priceOverride\": 75.00,\n  \"active\": true\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/variants", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","variants"] }
           }
@@ -573,7 +635,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul Marino\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"priceOverride\": 85.00,\n  \"active\": true\n}"
+              "raw": "{\n  \"size\": \"M\",\n  \"color\": \"Azul Marino\",\n  \"sku\": \"BLU-FLO-M-AZU\",\n  \"barcode\": null,\n  \"priceOverride\": 85.00,\n  \"active\": true\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/variants/{{variant_id}}", "host": ["{{base_url}}"], "path": ["api","v1","variants","{{variant_id}}"] }
           }
@@ -620,9 +682,10 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"imageUrl\": \"https://cdn.totalmoda.com/products/blusa-floral-1.jpg\",\n  \"displayOrder\": 1,\n  \"primary\": true\n}"
+              "raw": "{\n  \"imageUrl\": \"{{image_url}}\",\n  \"displayOrder\": 1,\n  \"primary\": true\n}"
             },
-            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/images", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","images"] }
+            "url": { "raw": "{{base_url}}/api/v1/products/{{product_id}}/images", "host": ["{{base_url}}"], "path": ["api","v1","products","{{product_id}}","images"] },
+            "description": "PASO 2 de 2: registra en el catálogo la URL obtenida en el paso anterior (image-service → Upload imagen). {{image_url}} se autocompleta tras el upload."
           }
         },
         {
@@ -966,6 +1029,147 @@
     },
 
     {
+      "name": "📸 Image Service",
+      "item": [
+        {
+          "name": "Upload imagen (ADMIN / CAJERO)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    const json = pm.response.json();",
+                  "    pm.collectionVariables.set('image_id',  json.id);",
+                  "    pm.collectionVariables.set('image_url', json.url);",
+                  "    console.log('Image ID:', json.id);",
+                  "    console.log('URL (lista para usar en product-service):', json.url);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": [],
+                  "description": "Archivo de imagen (jpg, png, webp, ico — máx 5 MB)"
+                },
+                {
+                  "key": "entityType",
+                  "value": "PRODUCT",
+                  "type": "text",
+                  "description": "PRODUCT | VARIANT | BRAND | USER_AVATAR"
+                },
+                {
+                  "key": "entityId",
+                  "value": "{{product_id}}",
+                  "type": "text",
+                  "description": "UUID de la entidad propietaria"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/upload",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","upload"]
+            },
+            "description": "PASO 1 de 2: sube el archivo a S3 y guarda {{image_url}}. Luego usa 'Agregar imagen' en la carpeta Imágenes de Producto para registrar la URL en el catálogo."
+          }
+        },
+        {
+          "name": "Upload imagen de variante (ADMIN / CAJERO)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": [] },
+                { "key": "entityType", "value": "VARIANT", "type": "text" },
+                { "key": "entityId",   "value": "{{variant_id}}", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/upload",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","upload"]
+            }
+          }
+        },
+        {
+          "name": "Upload logo de marca (ADMIN / CAJERO)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                { "key": "file", "type": "file", "src": [] },
+                { "key": "entityType", "value": "BRAND", "type": "text" },
+                { "key": "entityId",   "value": "{{brand_id}}", "type": "text" }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/upload",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","upload"]
+            }
+          }
+        },
+        {
+          "name": "Listar imágenes por entidad (público)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/images?entityType=PRODUCT&entityId={{product_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images"],
+              "query": [
+                { "key": "entityType", "value": "PRODUCT", "description": "PRODUCT | VARIANT | BRAND | USER_AVATAR" },
+                { "key": "entityId",   "value": "{{product_id}}" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener imagen por ID (público)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/{{image_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","{{image_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Eliminar imagen — soft-delete (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/images/{{image_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","images","{{image_id}}"]
+            }
+          }
+        }
+      ]
+    },
+
+    {
       "name": "🏥 Health Checks",
       "item": [
         {
@@ -1020,6 +1224,15 @@
             "method": "GET",
             "header": [],
             "url": { "raw": "http://localhost:8085/actuator/health", "raw": "http://localhost:8085/actuator/health" }
+          }
+        },
+        {
+          "name": "Image service health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "http://localhost:8086/actuator/health", "raw": "http://localhost:8086/actuator/health" }
           }
         }
       ]

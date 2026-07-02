@@ -5,6 +5,7 @@ export interface VariantBody {
   size: string
   color: string
   sku: string
+  barcode?: string | null
   priceOverride?: number
   active: boolean
 }
@@ -30,4 +31,9 @@ export async function updateVariantAction(
 
 export async function deleteVariantAction(id: string): Promise<void> {
   await totalModaApi.delete(`/api/v1/variants/${id}`)
+}
+
+export async function generateBarcodeAction(): Promise<string> {
+  const { data } = await totalModaApi.get<{ barcode: string }>('/api/v1/barcodes/generate')
+  return data.barcode
 }

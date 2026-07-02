@@ -8,6 +8,7 @@ import {
   createVariantAction,
   updateVariantAction,
   deleteVariantAction,
+  generateBarcodeAction,
 } from '@/admin/actions/products/variantActions.action'
 import {
   addImageAction,
@@ -100,6 +101,15 @@ export function useDeleteVariant(productId: string) {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products', productId] })
       toast.success('Variante eliminada')
     },
+    onError: (error: unknown) => {
+      toast.error(extractErrorMessage(error))
+    },
+  })
+}
+
+export function useGenerateBarcode() {
+  return useMutation({
+    mutationFn: generateBarcodeAction,
     onError: (error: unknown) => {
       toast.error(extractErrorMessage(error))
     },

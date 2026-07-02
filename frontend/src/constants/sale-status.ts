@@ -20,6 +20,12 @@ export const PAYMENT_LABELS: Record<string, string> = {
   CHECK: 'Cheque',
 }
 
+export const PAYMENT_COLORS: Record<string, string> = {
+  CASH: 'bg-green-100 text-green-800',
+  CARD: 'bg-blue-100 text-blue-800',
+  CHECK: 'bg-purple-100 text-purple-800',
+}
+
 export const SALE_STATUS_FILTER_OPTIONS: { value: SaleStatus | ''; label: string }[] = [
   { value: '', label: 'Todos' },
   { value: 'DRAFT', label: 'Borrador' },

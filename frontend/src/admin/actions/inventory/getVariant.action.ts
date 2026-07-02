@@ -7,6 +7,7 @@ interface VariantDetail {
   size: string
   color: string
   sku: string
+  barcode: string | null
   effectivePrice: number
   active: boolean
 }

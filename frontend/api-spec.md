@@ -427,6 +427,7 @@ Obtiene el detalle completo de un producto.
       "size": "M",
       "color": "Blanco",
       "sku": "CAM-BAS-M-BLA",
+      "barcode": null,
       "priceOverride": null,
       "effectivePrice": 25000.00,
       "active": true
@@ -846,6 +847,7 @@ Lista variantes de un producto.
     "size": "M",
     "color": "Blanco",
     "sku": "CAM-BAS-M-BLA",
+    "barcode": null,
     "effectivePrice": 25000.00,
     "active": true
   }
@@ -872,6 +874,40 @@ Obtiene una variante por SKU.
 
 ---
 
+### GET /api/v1/variants/barcode/{code}
+
+Busca una variante por su código de barras físico (EAN-13, UPC-A, Code128, etc.).  
+**Caso de uso principal:** el cajero escanea un producto en el POS y el sistema resuelve la variante y su precio efectivo sin necesidad de conocer el SKU o el UUID.  
+**Autenticación requerida:** Sí — cualquier rol (incluido `CAJERO`)
+
+**Path params:** `code` (string) — el código de barras exacto
+
+**Response `200 OK`:** `VariantDetailResponse`
+
+**Errores:**
+- `404` — Ninguna variante tiene ese código de barras asignado
+
+---
+
+### GET /api/v1/barcodes/generate
+
+Genera un código de barras EAN-13 aleatorio bajo demanda. **No persiste nada** — es solo una utilidad para obtener un código antes de crear/editar una variante.  
+**Autenticación requerida:** Sí — cualquier rol
+
+**Response `200 OK`:**
+
+```json
+{
+  "barcode": "2001234567895"
+}
+```
+
+| Campo | Tipo | Descripción |
+|-------|------|-------------|
+| `barcode` | string | Código EAN-13 de 13 dígitos: prefijo `200` (rango GS1 interno) + 9 dígitos aleatorios + dígito verificador |
+
+---
+
 ### POST /api/v1/products/{productId}/variants
 
 Crea una variante para un producto.  
@@ -884,6 +920,7 @@ Crea una variante para un producto.
   "size": "L",
   "color": "Negro",
   "sku": "CAM-BAS-L-NEG",
+  "barcode": "2001234567895",
   "priceOverride": 27000.00,
   "active": true
 }
@@ -894,10 +931,14 @@ Crea una variante para un producto.
 | `size` | string | Sí | Máx 20 chars |
 | `color` | string | Sí | Máx 50 chars |
 | `sku` | string | Sí | Único, máx 100 chars |
+| `barcode` | string | No | Máx 50 chars, solo caracteres ASCII imprimibles sin espacios, único. `null`/ausente = sin código asignado. Usar `GET /api/v1/barcodes/generate` para obtener uno |
 | `priceOverride` | number | No | Mín 0.01 — sobrescribe precio base |
 | `active` | boolean | No | Default `true` |
 
 **Response `201 Created`:** `VariantDetailResponse`
+
+**Errores:**
+- `409` — El `barcode` ya está asignado a otra variante
 
 ---
 
@@ -908,7 +949,12 @@ Actualiza una variante.
 
 **Request body:** igual a POST
 
+> **Nota:** el PUT reemplaza el recurso completo. Si `barcode` se omite o se envía `null`, se **elimina** el código de barras existente. Para reasignar uno nuevo, incluirlo explícitamente en el body.
+
 **Response `200 OK`:** `VariantDetailResponse`
+
+**Errores:**
+- `409` — El `barcode` ya está asignado a otra variante
 
 ---
 
