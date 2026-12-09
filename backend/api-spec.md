@@ -360,6 +360,7 @@ Busca y lista productos del catálogo con filtros opcionales.
 | `search` | string | Búsqueda por nombre |
 | `page` | integer | Número de página (base 0) |
 | `size` | integer | Cantidad por página (default 20) |
+| `sort` | string | Orden (default `createdAt,desc` — más recientes primero) |
 
 **Response `200 OK`:**
 
@@ -370,6 +371,8 @@ Busca y lista productos del catálogo con filtros opcionales.
       "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
       "name": "Camiseta Básica",
       "basePrice": 25000.00,
+      "finalPrice": 20000.00,
+      "discount": { "name": "Temporada", "type": "PERCENTAGE", "value": 20 },
       "subcategoryId": 3,
       "subcategoryName": "Camisetas",
       "brandId": 1,
@@ -398,6 +401,10 @@ Busca y lista productos del catálogo con filtros opcionales.
 |-------|------|-------------|
 | `primaryImageUrl` | string \| null | URL de la imagen marcada como principal; si ninguna es principal, la primera por `displayOrder`; `null` si el producto no tiene imágenes |
 | `images` | array | Lista completa de imágenes ordenadas por `displayOrder` |
+| `finalPrice` | number | `basePrice` con el descuento vigente aplicado; igual a `basePrice` si no hay descuento |
+| `discount` | object \| null | Descuento vigente de mayor prioridad (producto > subcategoría > categoría > global): `name`, `type` (`PERCENTAGE`/`FIXED`), `value` |
+
+> En `GET /api/v1/products` (admin) estos campos siempre vienen sin descuento (`finalPrice = basePrice`, `discount = null`).
 
 ---
 
@@ -415,6 +422,7 @@ Obtiene el detalle completo de un producto.
   "name": "Camiseta Básica",
   "description": "Camiseta de algodón 100%",
   "basePrice": 25000.00,
+  "finalPrice": 20000.00,
   "subcategoryId": 3,
   "subcategoryName": "Camisetas",
   "categoryId": 1,
@@ -422,6 +430,7 @@ Obtiene el detalle completo de un producto.
   "brandId": 1,
   "brandName": "Nike",
   "active": true,
+  "discount": { "name": "Temporada", "type": "PERCENTAGE", "value": 20 },
   "variants": [
     {
       "id": "a1b2c3d4-...",
@@ -431,6 +440,7 @@ Obtiene el detalle completo de un producto.
       "barcode": null,
       "priceOverride": null,
       "effectivePrice": 25000.00,
+      "finalPrice": 20000.00,
       "active": true
     }
   ],
@@ -446,6 +456,8 @@ Obtiene el detalle completo de un producto.
   "updatedAt": "2026-04-15T12:00:00Z"
 }
 ```
+
+`variants[].finalPrice` es `effectivePrice` (que ya considera `priceOverride`) con el descuento vigente aplicado.
 
 ---
 
