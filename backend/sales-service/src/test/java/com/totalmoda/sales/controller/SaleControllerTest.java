@@ -83,7 +83,10 @@ class SaleControllerTest {
                         .header("X-User-Id", cashierId.toString())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}"))
-                .andExpect(status().isBadRequest());
+                .andExpect(status().isBadRequest())
+                // Regresión: el handler genérico de Spring Boot respondía sin la lista de errores por campo
+                .andExpect(jsonPath("$.detail").value("Validation failed"))
+                .andExpect(jsonPath("$.errors.paymentMethod").exists());
     }
 
     @Test

@@ -1,5 +1,6 @@
 package com.totalmoda.report.controller;
 
+import com.totalmoda.report.service.DashboardService;
 import com.totalmoda.report.service.ExcelReportService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,6 +28,9 @@ class ReportControllerTest {
 
     @MockBean
     private ExcelReportService excelReportService;
+
+    @MockBean
+    private DashboardService dashboardService;
 
     @Test
     void salesReport_returns200WithXlsxContentType() throws Exception {

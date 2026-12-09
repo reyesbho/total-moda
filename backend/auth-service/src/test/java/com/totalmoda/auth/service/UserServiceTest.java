@@ -42,7 +42,8 @@ class UserServiceTest {
     @BeforeEach
     void setUp() {
         cajeroRole = mock(Role.class);
-        when(cajeroRole.getName()).thenReturn("CAJERO");
+        // lenient: stub compartido; no todas las pruebas llegan a leer el rol
+        lenient().when(cajeroRole.getName()).thenReturn("CAJERO");
 
         existingUser = User.builder()
                 .id(UUID.randomUUID())

@@ -8,27 +8,40 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.context.request.ServletWebRequest;
 
 import java.net.URI;
 import java.util.List;
 
 @RestControllerAdvice
 @Slf4j
-public class GlobalExceptionHandler {
+public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ProblemDetail handleValidationErrors(MethodArgumentNotValidException ex,
-                                                HttpServletRequest request) {
+    /**
+     * Sobrescribe el manejo de la clase base (en lugar de un @ExceptionHandler propio) para que este formato
+     * gane siempre: con spring.mvc.problemdetails.enabled, Spring Boot registraba su propio handler con
+     * @Order(0) y respondía 400 "Invalid request content" en vez de este 422 con la lista de errores.
+     */
+    @Override
+    protected ResponseEntity<Object> handleMethodArgumentNotValid(MethodArgumentNotValidException ex,
+                                                                  HttpHeaders headers,
+                                                                  HttpStatusCode status,
+                                                                  WebRequest request) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.UNPROCESSABLE_ENTITY, "Error de validación en la petición");
         problem.setTitle("Datos inválidos");
-        problem.setInstance(URI.create(request.getRequestURI()));
+        problem.setInstance(URI.create(((ServletWebRequest) request).getRequest().getRequestURI()));
 
         List<String> errors = ex.getBindingResult().getFieldErrors().stream()
                 .map(fe -> fe.getField() + ": " + fe.getDefaultMessage())
                 .toList();
         problem.setProperty("errors", errors);
-        return problem;
+        return ResponseEntity.unprocessableEntity().body(problem);
     }
 
     @ExceptionHandler(InvalidCredentialsException.class)
