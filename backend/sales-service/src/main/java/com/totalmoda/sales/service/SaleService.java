@@ -79,7 +79,7 @@ public class SaleService {
 
     @Transactional
     public SaleResponse addItem(UUID saleId, AddSaleItemRequest request) {
-        Sale sale = findOrThrow(saleId);
+        Sale sale = lockOrThrow(saleId);
         requireDraft(sale);
 
         VariantDetailResponse variant = productServiceClient.getVariant(request.getVariantId());
@@ -108,7 +108,7 @@ public class SaleService {
 
     @Transactional
     public SaleResponse removeItem(UUID saleId, UUID itemId) {
-        Sale sale = findOrThrow(saleId);
+        Sale sale = lockOrThrow(saleId);
         requireDraft(sale);
         sale.getItems().removeIf(i -> i.getId().equals(itemId));
         return SaleResponse.from(saleRepository.save(sale));
@@ -121,7 +121,7 @@ public class SaleService {
 
     @Transactional
     public SaleResponse complete(UUID saleId, BigDecimal creditAmount) {
-        Sale sale = findOrThrow(saleId);
+        Sale sale = lockOrThrow(saleId);
         requireDraft(sale);
         if (sale.getItems().isEmpty()) {
             throw new InvalidSaleStateException("Cannot complete a sale with no items");
@@ -186,7 +186,7 @@ public class SaleService {
 
     @Transactional
     public SaleResponse cancel(UUID saleId) {
-        Sale sale = findOrThrow(saleId);
+        Sale sale = lockOrThrow(saleId);
         if (sale.getStatus() == SaleStatus.CANCELLED) {
             throw new InvalidSaleStateException("Sale is already cancelled");
         }
@@ -199,7 +199,7 @@ public class SaleService {
 
     @Transactional
     public SaleResponse returnSale(UUID saleId) {
-        Sale sale = findOrThrow(saleId);
+        Sale sale = lockOrThrow(saleId);
         if (sale.getStatus() != SaleStatus.COMPLETED) {
             throw new InvalidSaleStateException("Only completed sales can be returned");
         }
@@ -256,6 +256,12 @@ public class SaleService {
             throw new InvalidSaleStateException(
                     "Sale " + sale.getId() + " is not in DRAFT status (current: " + sale.getStatus() + ")");
         }
+    }
+
+    /** Carga la venta con bloqueo de fila; usar en toda operación que cambie su estado o sus items. */
+    Sale lockOrThrow(UUID id) {
+        return saleRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Sale not found: " + id));
     }
 
     Sale findOrThrow(UUID id) {

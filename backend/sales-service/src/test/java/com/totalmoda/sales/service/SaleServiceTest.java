@@ -7,17 +7,21 @@ import com.totalmoda.sales.client.dto.CreditChargeRequest;
 import com.totalmoda.sales.client.dto.CreditReversalRequest;
 import com.totalmoda.sales.client.dto.CreditReversalResponse;
 import com.totalmoda.sales.client.dto.ResolvedPriceResponse;
+import com.totalmoda.sales.client.dto.StockDecrementRequest;
+import com.totalmoda.sales.client.dto.StockIncrementRequest;
 import com.totalmoda.sales.client.dto.VariantDetailResponse;
 import com.totalmoda.sales.dto.request.AddSaleItemRequest;
 import com.totalmoda.sales.dto.request.CreateSaleRequest;
 import com.totalmoda.sales.dto.response.SaleResponse;
 import com.totalmoda.sales.entity.*;
 import com.totalmoda.sales.exception.InvalidSaleStateException;
+import com.totalmoda.sales.exception.ResourceNotFoundException;
 import com.totalmoda.sales.repository.SaleRepository;
 import feign.FeignException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -77,7 +81,7 @@ class SaleServiceTest {
     @Test
     void addItem_buildsSaleItemFromProductServiceResponse() {
         UUID variantId = UUID.randomUUID();
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
         when(productServiceClient.getVariant(variantId)).thenReturn(
                 new VariantDetailResponse(variantId, UUID.randomUUID(), "Blusa Floral",
                         "M", "Azul", "SKU-001", new BigDecimal("90.00"), true));
@@ -100,7 +104,7 @@ class SaleServiceTest {
 
     @Test
     void complete_emptyItems_throwsInvalidState() {
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
 
         assertThatThrownBy(() -> saleService.complete(saleId))
                 .isInstanceOf(InvalidSaleStateException.class)
@@ -110,7 +114,7 @@ class SaleServiceTest {
     @Test
     void cancel_completedSale_throwsInvalidState() {
         draftSale.setStatus(SaleStatus.COMPLETED);
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
 
         assertThatThrownBy(() -> saleService.cancel(saleId))
                 .isInstanceOf(InvalidSaleStateException.class)
@@ -119,7 +123,7 @@ class SaleServiceTest {
 
     @Test
     void returnSale_notCompleted_throwsInvalidState() {
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
 
         assertThatThrownBy(() -> saleService.returnSale(saleId))
                 .isInstanceOf(InvalidSaleStateException.class);
@@ -130,7 +134,7 @@ class SaleServiceTest {
         UUID customerId = UUID.randomUUID();
         draftSale.setCustomerId(customerId);
         draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
         when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         SaleResponse response = saleService.complete(saleId, new BigDecimal("100.00"));
@@ -143,7 +147,7 @@ class SaleServiceTest {
     @Test
     void complete_creditSaleWithoutCustomerId_throwsInvalidState() {
         draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
 
         assertThatThrownBy(() -> saleService.complete(saleId, new BigDecimal("50.00")))
                 .isInstanceOf(InvalidSaleStateException.class)
@@ -157,7 +161,7 @@ class SaleServiceTest {
     void complete_creditAmountExceedsTotal_throwsInvalidState() {
         draftSale.setCustomerId(UUID.randomUUID());
         draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
 
         assertThatThrownBy(() -> saleService.complete(saleId, new BigDecimal("150.00")))
                 .isInstanceOf(InvalidSaleStateException.class)
@@ -169,7 +173,7 @@ class SaleServiceTest {
         UUID customerId = UUID.randomUUID();
         draftSale.setCustomerId(customerId);
         draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
         when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         FeignException feignException = mock(FeignException.class);
         doThrow(feignException).when(customerServiceClient).charge(eq(customerId), any());
@@ -188,7 +192,7 @@ class SaleServiceTest {
         draftSale.setCustomerId(customerId);
         draftSale.setCreditAmount(new BigDecimal("100.00"));
         draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
         when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(customerServiceClient.reverse(eq(customerId), any(CreditReversalRequest.class)))
                 .thenReturn(new CreditReversalResponse(customerId, saleId, new BigDecimal("40.00"),
@@ -206,7 +210,7 @@ class SaleServiceTest {
     void returnSale_nonCreditSale_refundAmountStaysNull() {
         draftSale.setStatus(SaleStatus.COMPLETED);
         draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
         when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         SaleResponse response = saleService.returnSale(saleId);
@@ -222,7 +226,7 @@ class SaleServiceTest {
         draftSale.setCustomerId(customerId);
         draftSale.setCreditAmount(new BigDecimal("100.00"));
         draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
-        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
         when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         FeignException feignException = mock(FeignException.class);
         doThrow(feignException).when(customerServiceClient).reverse(eq(customerId), any());
@@ -232,6 +236,184 @@ class SaleServiceTest {
 
         verify(inventoryServiceClient).increment(any());
         verify(inventoryServiceClient).decrement(any());
+    }
+
+    // ── Saga de completar: totales, stock y fallos ───────────────────────────
+
+    @Test
+    void complete_multipleItems_sumsTotal_andDecrementsEveryQuantity() {
+        SaleItem first = buildItem(new BigDecimal("100.00"), 2);
+        SaleItem second = buildItem(new BigDecimal("49.90"), 1);
+        draftSale.getItems().addAll(java.util.List.of(first, second));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        SaleResponse response = saleService.complete(saleId);
+
+        assertThat(response.status()).isEqualTo(SaleStatus.COMPLETED);
+        assertThat(response.totalAmount()).isEqualByComparingTo("149.90");
+        assertThat(response.creditAmount()).isNull();
+        ArgumentCaptor<StockDecrementRequest> request = ArgumentCaptor.forClass(StockDecrementRequest.class);
+        verify(inventoryServiceClient).decrement(request.capture());
+        assertThat(request.getValue().saleId()).isEqualTo(saleId);
+        assertThat(request.getValue().items()).containsExactly(
+                new StockDecrementRequest.Item(first.getVariantId(), 2),
+                new StockDecrementRequest.Item(second.getVariantId(), 1));
+        verifyNoInteractions(customerServiceClient);
+    }
+
+    @Test
+    void complete_creditAmountEqualToTotal_isAllowed() {
+        draftSale.setCustomerId(UUID.randomUUID());
+        draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(saleService.complete(saleId, new BigDecimal("100.00")).creditAmount())
+                .isEqualByComparingTo("100.00");
+    }
+
+    @Test
+    void complete_zeroCreditAmount_isTreatedAsCashSale() {
+        draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        SaleResponse response = saleService.complete(saleId, BigDecimal.ZERO);
+
+        assertThat(response.creditAmount()).isNull();
+        verifyNoInteractions(customerServiceClient);
+    }
+
+    @Test
+    void complete_inventoryDecrementFails_propagates_andNeverChargesCredit() {
+        draftSale.setCustomerId(UUID.randomUUID());
+        draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        FeignException outOfStock = mock(FeignException.class);
+        doThrow(outOfStock).when(inventoryServiceClient).decrement(any());
+
+        assertThatThrownBy(() -> saleService.complete(saleId, new BigDecimal("100.00")))
+                .isSameAs(outOfStock);
+
+        verifyNoInteractions(customerServiceClient);
+        verify(inventoryServiceClient, never()).increment(any());
+    }
+
+    @Test
+    void complete_creditFails_andCompensationFails_rethrowsOriginalError() {
+        UUID customerId = UUID.randomUUID();
+        draftSale.setCustomerId(customerId);
+        draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        FeignException chargeError = mock(FeignException.class);
+        doThrow(chargeError).when(customerServiceClient).charge(eq(customerId), any());
+        doThrow(new RuntimeException("inventory down")).when(inventoryServiceClient).increment(any());
+
+        // El error que ve el cajero es el del cargo, no el de la compensación (que solo se registra en logs)
+        assertThatThrownBy(() -> saleService.complete(saleId, new BigDecimal("100.00")))
+                .isSameAs(chargeError);
+    }
+
+    @Test
+    void complete_alreadyCompleted_throwsWithoutTouchingStock() {
+        draftSale.setStatus(SaleStatus.COMPLETED);
+        draftSale.getItems().add(buildItem(new BigDecimal("100.00")));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+
+        assertThatThrownBy(() -> saleService.complete(saleId))
+                .isInstanceOf(InvalidSaleStateException.class)
+                .hasMessageContaining("DRAFT");
+        verifyNoInteractions(inventoryServiceClient, customerServiceClient);
+    }
+
+    // ── Items y ciclo de vida ─────────────────────────────────────────────────
+
+    @Test
+    void addItem_onNonDraftSale_throwsWithoutCallingProductService() {
+        draftSale.setStatus(SaleStatus.COMPLETED);
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        AddSaleItemRequest request = new AddSaleItemRequest();
+        request.setVariantId(UUID.randomUUID());
+        request.setQuantity(1);
+
+        assertThatThrownBy(() -> saleService.addItem(saleId, request))
+                .isInstanceOf(InvalidSaleStateException.class);
+        verifyNoInteractions(productServiceClient);
+    }
+
+    @Test
+    void removeItem_removesOnlyThatItem() {
+        SaleItem keep = buildItem(new BigDecimal("10.00"));
+        SaleItem remove = buildItem(new BigDecimal("20.00"));
+        draftSale.getItems().addAll(java.util.List.of(keep, remove));
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        SaleResponse response = saleService.removeItem(saleId, remove.getId());
+
+        assertThat(response.items()).extracting(i -> i.id()).containsExactly(keep.getId());
+    }
+
+    @Test
+    void cancel_draft_setsCancelled() {
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        assertThat(saleService.cancel(saleId).status()).isEqualTo(SaleStatus.CANCELLED);
+        verifyNoInteractions(inventoryServiceClient);
+    }
+
+    @Test
+    void cancel_alreadyCancelled_throws() {
+        draftSale.setStatus(SaleStatus.CANCELLED);
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+
+        assertThatThrownBy(() -> saleService.cancel(saleId))
+                .isInstanceOf(InvalidSaleStateException.class)
+                .hasMessageContaining("already cancelled");
+    }
+
+    @Test
+    void returnSale_incrementsEveryItemQuantity() {
+        draftSale.setStatus(SaleStatus.COMPLETED);
+        SaleItem item = buildItem(new BigDecimal("100.00"), 3);
+        draftSale.getItems().add(item);
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+        when(saleRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        saleService.returnSale(saleId);
+
+        ArgumentCaptor<StockIncrementRequest> request = ArgumentCaptor.forClass(StockIncrementRequest.class);
+        verify(inventoryServiceClient).increment(request.capture());
+        assertThat(request.getValue().items())
+                .containsExactly(new StockIncrementRequest.Item(item.getVariantId(), 3));
+    }
+
+    @Test
+    void returnSale_alreadyReturned_throwsWithoutTouchingStock() {
+        draftSale.setStatus(SaleStatus.RETURNED);
+        when(saleRepository.findByIdForUpdate(saleId)).thenReturn(Optional.of(draftSale));
+
+        assertThatThrownBy(() -> saleService.returnSale(saleId))
+                .isInstanceOf(InvalidSaleStateException.class);
+        verifyNoInteractions(inventoryServiceClient, customerServiceClient);
+    }
+
+    @Test
+    void getById_unknownSale_throwsNotFound() {
+        when(saleRepository.findByIdWithItems(saleId)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> saleService.getById(saleId))
+                .isInstanceOf(ResourceNotFoundException.class);
+    }
+
+    private SaleItem buildItem(BigDecimal subtotal, int quantity) {
+        SaleItem item = buildItem(subtotal);
+        item.setQuantity(quantity);
+        return item;
     }
 
     private SaleItem buildItem(BigDecimal subtotal) {
