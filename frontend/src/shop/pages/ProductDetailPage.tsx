@@ -1,15 +1,17 @@
 import { useState, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { Package } from 'lucide-react'
+import { MessageCircle, Package } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import ProductsGrid from '@/shop/components/ProductsGrid'
 import { useProductDetail } from '@/shop/hooks/useProductDetail'
 import { useProducts } from '@/shop/hooks/useProducts'
+import { useVariantAvailability } from '@/shop/hooks/useVariantAvailability'
+import { whatsappLink } from '@/config/store'
 import { cn } from '@/lib/utils'
 import PriceTag, { DiscountBadge } from '@/shop/components/PriceTag'
-import type { ProductImage, ProductVariant } from '@/interfaces'
+import type { ProductImage, ProductVariant, VariantAvailability } from '@/interfaces'
 
 // ─── Loading skeleton ───────────────────────────────────────────────────────
 
@@ -88,14 +90,23 @@ function Gallery({ images, productName }: GalleryProps) {
 
 // ─── Variant selector ───────────────────────────────────────────────────────
 
+type AvailabilityMap = Map<string, VariantAvailability>
+
+/** Solo es "agotada" si el inventario lo confirma; sin datos no se marca nada. */
+const isSoldOut = (variant: ProductVariant, availability: AvailabilityMap) =>
+  availability.get(variant.id)?.available === false
+
 interface VariantSelectorProps {
   variants: ProductVariant[]
   selectedVariant: ProductVariant | null
+  availability: AvailabilityMap
   onSelect: (variant: ProductVariant) => void
 }
 
-function VariantSelector({ variants, selectedVariant, onSelect }: VariantSelectorProps) {
-  const activeVariants = variants.filter((v) => v.active)
+const soldOutClass = 'line-through text-muted-foreground decoration-1'
+
+function VariantSelector({ variants, selectedVariant, availability, onSelect }: VariantSelectorProps) {
+  const activeVariants = useMemo(() => variants.filter((v) => v.active), [variants])
 
   // Tallas únicas preservando orden de aparición
   const sizes = useMemo(() => {
@@ -120,9 +131,15 @@ function VariantSelector({ variants, selectedVariant, onSelect }: VariantSelecto
     })
   }, [activeVariants, selectedSize])
 
+  const isSizeSoldOut = (size: string) =>
+    activeVariants.filter((v) => v.size === size).every((v) => isSoldOut(v, availability))
+
   const handleSizeSelect = (size: string) => {
-    const first = activeVariants.find((v) => v.size === size)
-    if (first) onSelect(first)
+    const ofSize = activeVariants.filter((v) => v.size === size)
+    // Conserva el color actual si existe en la nueva talla; si no, la primera variante disponible
+    const sameColor = ofSize.find((v) => v.color === selectedVariant?.color)
+    const next = sameColor ?? ofSize.find((v) => !isSoldOut(v, availability)) ?? ofSize[0]
+    if (next) onSelect(next)
   }
 
   const handleColorSelect = (color: string) => {
@@ -139,16 +156,23 @@ function VariantSelector({ variants, selectedVariant, onSelect }: VariantSelecto
       <div>
         <p className="text-sm font-medium mb-2">Talla</p>
         <div className="flex flex-wrap gap-2">
-          {sizes.map((v) => (
-            <Button
-              key={v.size}
-              variant={selectedVariant?.size === v.size ? 'default' : 'outline'}
-              size="sm"
-              onClick={() => handleSizeSelect(v.size)}
-            >
-              {v.size}
-            </Button>
-          ))}
+          {sizes.map((v) => {
+            const soldOut = isSizeSoldOut(v.size)
+            const selected = selectedVariant?.size === v.size
+            return (
+              <Button
+                key={v.size}
+                variant={selected ? 'default' : 'outline'}
+                size="sm"
+                className={cn(soldOut && !selected && soldOutClass)}
+                onClick={() => handleSizeSelect(v.size)}
+                aria-pressed={selected}
+                aria-label={soldOut ? `${v.size} (agotada)` : v.size}
+              >
+                {v.size}
+              </Button>
+            )
+          })}
         </div>
       </div>
 
@@ -156,20 +180,44 @@ function VariantSelector({ variants, selectedVariant, onSelect }: VariantSelecto
         <div>
           <p className="text-sm font-medium mb-2">Color</p>
           <div className="flex flex-wrap gap-2">
-            {colorsForSize.map((v) => (
-              <Button
-                key={v.color}
-                variant={selectedVariant?.color === v.color ? 'default' : 'outline'}
-                size="sm"
-                onClick={() => handleColorSelect(v.color)}
-              >
-                {v.color}
-              </Button>
-            ))}
+            {colorsForSize.map((v) => {
+              const soldOut = isSoldOut(v, availability)
+              const selected = selectedVariant?.color === v.color
+              return (
+                <Button
+                  key={v.color}
+                  variant={selected ? 'default' : 'outline'}
+                  size="sm"
+                  className={cn(soldOut && !selected && soldOutClass)}
+                  onClick={() => handleColorSelect(v.color)}
+                  aria-pressed={selected}
+                  aria-label={soldOut ? `${v.color} (agotado)` : v.color}
+                >
+                  {v.color}
+                </Button>
+              )
+            })}
           </div>
         </div>
       )}
     </div>
+  )
+}
+
+// ─── Availability status ────────────────────────────────────────────────────
+
+function AvailabilityStatus({ info }: { info: VariantAvailability | undefined }) {
+  if (!info) {
+    return <p className="text-sm text-muted-foreground italic">Disponible solo en tienda física</p>
+  }
+  if (!info.available) {
+    return <p className="text-sm font-medium text-muted-foreground">Agotado en esta talla y color</p>
+  }
+  return (
+    <p className={cn('flex items-center gap-2 text-sm font-medium', info.lowStock ? 'text-amber-600' : 'text-green-700')}>
+      <span className={cn('h-2 w-2 rounded-full', info.lowStock ? 'bg-amber-500' : 'bg-green-600')} aria-hidden="true" />
+      {info.lowStock ? '¡Últimas piezas en tienda!' : 'Disponible en tienda'}
+    </p>
   )
 }
 
@@ -181,11 +229,18 @@ const ProductDetailPage: React.FC = () => {
 
   const [selectedVariant, setSelectedVariant] = useState<ProductVariant | null>(null)
 
-  // Variante activa inicial — se selecciona la primera cuando llegan los datos
+  const activeVariantIds = useMemo(
+    () => (product?.variants ?? []).filter((v) => v.active).map((v) => v.id),
+    [product]
+  )
+  const { byVariantId: availability } = useVariantAvailability(activeVariantIds)
+
+  // Variante inicial: la primera activa con stock (o la primera activa si no hay datos de stock)
   const resolvedVariant = useMemo(() => {
     if (selectedVariant) return selectedVariant
-    return product?.variants.find((v) => v.active) ?? null
-  }, [product, selectedVariant])
+    const active = product?.variants.filter((v) => v.active) ?? []
+    return active.find((v) => !isSoldOut(v, availability)) ?? active[0] ?? null
+  }, [product, selectedVariant, availability])
 
   // Productos relacionados (misma subcategoría, excluyendo el actual)
   const { data: relatedData } = useProducts(
@@ -210,6 +265,12 @@ const ProductDetailPage: React.FC = () => {
 
   const displayPrice = resolvedVariant?.effectivePrice ?? product.basePrice
   const displayFinalPrice = resolvedVariant?.finalPrice ?? product.finalPrice
+
+  const whatsappHref = whatsappLink(
+    `Hola, me interesa "${product.name}"` +
+      (resolvedVariant ? ` en talla ${resolvedVariant.size}, color ${resolvedVariant.color}` : '') +
+      `. ¿Lo tienen disponible? ${window.location.href}`
+  )
 
   return (
     <>
@@ -259,12 +320,27 @@ const ProductDetailPage: React.FC = () => {
             <VariantSelector
               variants={product.variants}
               selectedVariant={resolvedVariant}
+              availability={availability}
               onSelect={setSelectedVariant}
             />
 
-            <p className="text-sm text-muted-foreground mt-6 italic">
-              Disponible solo en tienda física
-            </p>
+            <div className="mt-6 space-y-4">
+              <AvailabilityStatus info={resolvedVariant ? availability.get(resolvedVariant.id) : undefined} />
+
+              {whatsappHref && (
+                <Button asChild size="lg" className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white">
+                  <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
+                    <MessageCircle className="h-5 w-5" />
+                    Preguntar por WhatsApp
+                  </a>
+                </Button>
+              )}
+
+              <p className="text-xs text-muted-foreground">
+                Venta solo en tienda física.
+                {whatsappHref && ' Escríbenos para confirmar disponibilidad antes de tu visita.'}
+              </p>
+            </div>
           </div>
         </div>
       </div>

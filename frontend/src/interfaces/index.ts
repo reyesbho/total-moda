@@ -73,6 +73,13 @@ export interface ProductVariant {
   active: boolean
 }
 
+/** Disponibilidad pública de una variante (sin cantidades exactas) */
+export interface VariantAvailability {
+  variantId: string
+  available: boolean
+  lowStock: boolean
+}
+
 export interface ProductDetail extends ProductSummary {
   description: string | null
   subcategoryId: number

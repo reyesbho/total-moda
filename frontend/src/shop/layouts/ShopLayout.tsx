@@ -1,11 +1,12 @@
 import { useCallback, useState } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
-import { Menu, Search } from 'lucide-react'
+import { Clock, MapPin, Menu, MessageCircle, Search } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Sheet } from '@/components/ui/sheet'
 import { useAuthStore } from '@/auth/store/auth.store'
 import { cn } from '@/lib/utils'
+import { STORE_INFO, whatsappLink } from '@/config/store'
 
 const NAV_LINKS = [
   { to: '/', label: 'Inicio', end: true },
@@ -192,11 +193,15 @@ const Header: React.FC = () => {
 
 // ─── Footer ────────────────────────────────────────────────────────────────
 
-const Footer: React.FC = () => (
+const Footer: React.FC = () => {
+  const whatsappHref = whatsappLink('Hola, tengo una pregunta sobre la tienda.')
+  const hasStoreInfo = Boolean(STORE_INFO.address || STORE_INFO.hours || whatsappHref)
+
+  return (
   <footer className="border-t py-12 px-4 mt-16">
-    <div className="container mx-auto grid grid-cols-1 md:grid-cols-4 gap-8">
+    <div className="container mx-auto grid grid-cols-1 md:grid-cols-3 gap-8">
       <div>
-        <p className="font-montserrat font-bold text-base">TotalModa</p>
+        <p className="font-montserrat font-bold text-base">{STORE_INFO.name}</p>
         <p className="text-sm text-muted-foreground mt-2">Tu tienda de moda favorita</p>
       </div>
 
@@ -216,36 +221,57 @@ const Footer: React.FC = () => (
         </ul>
       </div>
 
-      <div>
-        <p className="text-sm font-medium mb-3">Información</p>
-        <ul className="space-y-2">
-          <li>
-            <span className="text-sm text-muted-foreground">Acerca de</span>
-          </li>
-          <li>
-            <span className="text-sm text-muted-foreground">Contacto</span>
-          </li>
-        </ul>
-      </div>
-
-      <div>
-        <p className="text-sm font-medium mb-3">Legal</p>
-        <ul className="space-y-2">
-          <li>
-            <span className="text-sm text-muted-foreground">Privacidad</span>
-          </li>
-          <li>
-            <span className="text-sm text-muted-foreground">Términos</span>
-          </li>
-        </ul>
-      </div>
+      {hasStoreInfo && (
+        <div>
+          <p className="text-sm font-medium mb-3">Visítanos</p>
+          <ul className="space-y-3 text-sm text-muted-foreground">
+            {STORE_INFO.address && (
+              <li className="flex gap-2">
+                <MapPin className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+                {STORE_INFO.mapsUrl ? (
+                  <a
+                    href={STORE_INFO.mapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+                  >
+                    {STORE_INFO.address}
+                  </a>
+                ) : (
+                  <span>{STORE_INFO.address}</span>
+                )}
+              </li>
+            )}
+            {STORE_INFO.hours && (
+              <li className="flex gap-2">
+                <Clock className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{STORE_INFO.hours}</span>
+              </li>
+            )}
+            {whatsappHref && (
+              <li className="flex gap-2">
+                <MessageCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
+                >
+                  WhatsApp
+                </a>
+              </li>
+            )}
+          </ul>
+        </div>
+      )}
     </div>
 
     <div className="container mx-auto border-t mt-8 pt-8 text-center text-sm text-muted-foreground">
-      © 2026 TotalModa. Todos los derechos reservados.
+      © {new Date().getFullYear()} {STORE_INFO.name}. Todos los derechos reservados.
     </div>
   </footer>
-)
+  )
+}
 
 // ─── Layout ────────────────────────────────────────────────────────────────
 

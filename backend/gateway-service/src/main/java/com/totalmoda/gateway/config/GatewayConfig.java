@@ -60,6 +60,14 @@ public class GatewayConfig {
                         .path("/api/v1/auth/**")
                         .uri(authServiceUrl))
 
+                // Disponibilidad pública de variantes — sin JWT.
+                // Debe declararse antes de /api/v1/public/** (product-service).
+                .route("inventory-service-public", r -> r
+                        .path("/api/v1/public/availability/**", "/api/v1/public/availability")
+                        .and()
+                        .method("GET")
+                        .uri(inventoryServiceUrl))
+
                 // Catálogo público — sin JWT
                 .route("product-service-public", r -> r
                         .path("/api/v1/public/**")

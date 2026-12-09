@@ -57,6 +57,7 @@ Authorization: Bearer <token>
 - `GET /api/v1/auth/validate`
 - `GET /api/v1/public/products`
 - `GET /api/v1/public/products/{id}`
+- `GET /api/v1/public/availability` (inventory-service)
 - `GET /api/v1/public/categories`
 - `GET /api/v1/public/brands`
 - `GET /api/v1/images`
@@ -458,6 +459,37 @@ Obtiene el detalle completo de un producto.
 ```
 
 `variants[].finalPrice` es `effectivePrice` (que ya considera `priceOverride`) con el descuento vigente aplicado.
+
+---
+
+## Módulo: Disponibilidad pública (inventory-service)
+
+### GET /api/v1/public/availability
+
+Indica si cada variante tiene stock, **sin exponer la cantidad exacta**. Lo usa el detalle de producto del catálogo para marcar tallas/colores agotados y "últimas piezas".  
+**Autenticación requerida:** No
+
+**Query params:**
+
+| Param | Tipo | Descripción |
+|-------|------|-------------|
+| `variantIds` | UUID[] | Requerido. Lista separada por comas, máximo 100 |
+
+**Response `200 OK`** (mismo orden que se pidió, sin duplicados):
+
+```json
+[
+  { "variantId": "a1b2c3d4-...", "available": true,  "lowStock": true },
+  { "variantId": "e5f6a7b8-...", "available": false, "lowStock": false }
+]
+```
+
+| Campo | Descripción |
+|-------|-------------|
+| `available` | `true` si hay al menos 1 pieza. Una variante sin registro de stock se reporta como agotada |
+| `lowStock` | `true` si hay stock pero `≤ app.inventory.low-stock-threshold` (default 2) |
+
+**Errores:** `400` si `variantIds` falta, está vacío, tiene UUIDs inválidos o más de 100 elementos.
 
 ---
 
