@@ -37,10 +37,19 @@ export interface ProductImage {
   primary: boolean
 }
 
+export interface AppliedDiscount {
+  name: string
+  type: 'PERCENTAGE' | 'FIXED'
+  value: number
+}
+
 export interface ProductSummary {
   id: string
   name: string
   basePrice: number
+  /** basePrice con el descuento vigente aplicado (igual a basePrice si no hay descuento) */
+  finalPrice: number
+  discount: AppliedDiscount | null
   subcategoryId: number
   subcategoryName: string
   brandId: number | null
@@ -59,6 +68,8 @@ export interface ProductVariant {
   barcode: string | null
   priceOverride: number | null
   effectivePrice: number
+  /** effectivePrice con el descuento vigente aplicado (solo en el catálogo público) */
+  finalPrice?: number
   active: boolean
 }
 

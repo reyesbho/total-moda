@@ -5,7 +5,9 @@ import com.totalmoda.product.dto.response.DiscountResponse;
 import com.totalmoda.product.entity.Discount;
 import com.totalmoda.product.exception.ResourceNotFoundException;
 import com.totalmoda.product.repository.DiscountRepository;
+import com.totalmoda.product.config.CacheConfig;
 import lombok.RequiredArgsConstructor;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,12 +33,14 @@ public class DiscountService {
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.CATALOG_PRODUCTS, allEntries = true)
     public DiscountResponse create(DiscountRequest request) {
         Discount discount = buildDiscount(new Discount(), request);
         return DiscountResponse.from(discountRepository.save(discount));
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.CATALOG_PRODUCTS, allEntries = true)
     public DiscountResponse update(Integer id, DiscountRequest request) {
         Discount discount = findOrThrow(id);
         buildDiscount(discount, request);
@@ -44,6 +48,7 @@ public class DiscountService {
     }
 
     @Transactional
+    @CacheEvict(value = CacheConfig.CATALOG_PRODUCTS, allEntries = true)
     public void delete(Integer id) {
         findOrThrow(id);
         discountRepository.deleteById(id);

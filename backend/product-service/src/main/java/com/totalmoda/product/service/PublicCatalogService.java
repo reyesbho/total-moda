@@ -3,6 +3,7 @@ package com.totalmoda.product.service;
 import com.totalmoda.product.config.CacheConfig;
 import com.totalmoda.product.dto.response.ProductDetailResponse;
 import com.totalmoda.product.dto.response.ProductSummaryResponse;
+import com.totalmoda.product.entity.Discount;
 import com.totalmoda.product.entity.Product;
 import com.totalmoda.product.exception.ResourceNotFoundException;
 import com.totalmoda.product.repository.ProductRepository;
@@ -13,6 +14,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -20,6 +22,7 @@ import java.util.UUID;
 public class PublicCatalogService {
 
     private final ProductRepository productRepository;
+    private final DiscountResolutionService discountResolutionService;
 
     @Cacheable(CacheConfig.CATALOG_PRODUCTS)
     @Transactional(readOnly = true)
@@ -31,17 +34,25 @@ public class PublicCatalogService {
             Pageable pageable
     ) {
         String searchPattern = search != null ? "%" + search.toLowerCase() + "%" : null;
+        List<Discount> activeDiscounts = discountResolutionService.findActiveDiscounts();
         return productRepository
                 .findPublicProducts(subcategoryId, categoryId, brandId, searchPattern, pageable)
-                .map(ProductSummaryResponse::from);
+                .map(p -> ProductSummaryResponse.from(p, bestDiscount(activeDiscounts, p)));
     }
 
     @Transactional(readOnly = true)
     public ProductDetailResponse getProduct(UUID id) {
+        Product product = productRepository.findByIdWithDetails(id)
+                .filter(Product::isActive)
+                .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id));
         return ProductDetailResponse.from(
-                productRepository.findByIdWithDetails(id)
-                        .filter(Product::isActive)
-                        .orElseThrow(() -> new ResourceNotFoundException("Product not found: " + id))
-        );
+                product, bestDiscount(discountResolutionService.findActiveDiscounts(), product));
+    }
+
+    private static Discount bestDiscount(List<Discount> activeDiscounts, Product p) {
+        var subcategory = p.getSubcategory();
+        return DiscountResolutionService.bestFor(
+                activeDiscounts, p.getId(), subcategory.getId(), subcategory.getCategory().getId()
+        ).orElse(null);
     }
 }

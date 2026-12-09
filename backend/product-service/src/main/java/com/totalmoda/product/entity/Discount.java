@@ -6,6 +6,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Instant;
 
 @Entity
@@ -68,5 +69,16 @@ public class Discount {
         if (startsAt != null && now.isBefore(startsAt)) return false;
         if (endsAt != null && now.isAfter(endsAt)) return false;
         return true;
+    }
+
+    /** Precio resultante de aplicar este descuento; nunca negativo, redondeado a 2 decimales. */
+    public BigDecimal applyTo(BigDecimal price) {
+        if (discountType == DiscountType.PERCENTAGE) {
+            BigDecimal factor = BigDecimal.ONE.subtract(
+                    value.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
+            return price.multiply(factor).setScale(2, RoundingMode.HALF_UP);
+        }
+        BigDecimal result = price.subtract(value);
+        return result.compareTo(BigDecimal.ZERO) < 0 ? BigDecimal.ZERO.setScale(2) : result.setScale(2, RoundingMode.HALF_UP);
     }
 }

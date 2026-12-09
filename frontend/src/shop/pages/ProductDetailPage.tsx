@@ -7,7 +7,8 @@ import { Skeleton } from '@/components/ui/skeleton'
 import ProductsGrid from '@/shop/components/ProductsGrid'
 import { useProductDetail } from '@/shop/hooks/useProductDetail'
 import { useProducts } from '@/shop/hooks/useProducts'
-import { currencyFormatter, cn } from '@/lib/utils'
+import { cn } from '@/lib/utils'
+import PriceTag, { DiscountBadge } from '@/shop/components/PriceTag'
 import type { ProductImage, ProductVariant } from '@/interfaces'
 
 // ─── Loading skeleton ───────────────────────────────────────────────────────
@@ -208,6 +209,7 @@ const ProductDetailPage: React.FC = () => {
   }
 
   const displayPrice = resolvedVariant?.effectivePrice ?? product.basePrice
+  const displayFinalPrice = resolvedVariant?.finalPrice ?? product.finalPrice
 
   return (
     <>
@@ -238,7 +240,13 @@ const ProductDetailPage: React.FC = () => {
               <p className="text-sm text-muted-foreground mt-1">{product.brandName}</p>
             )}
 
-            <p className="font-semibold text-2xl mt-4">{currencyFormatter(displayPrice)}</p>
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <PriceTag price={displayPrice} finalPrice={displayFinalPrice} size="lg" />
+              {product.discount && <DiscountBadge discount={product.discount} />}
+            </div>
+            {product.discount && (
+              <p className="text-sm text-red-600 mt-1">{product.discount.name}</p>
+            )}
 
             <Separator className="mt-4" />
 
