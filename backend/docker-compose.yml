@@ -1,11 +1,9 @@
-version: "3.9"
-
 services:
   eureka-server:
     build: ./eureka-server
     container_name: totalmoda-eureka
     ports:
-      - "8761:8761"
+      - "127.0.0.1:8761:8761"   # solo localhost (herramientas de desarrollo)
     environment:
       EUREKA_HOSTNAME: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
@@ -23,7 +21,7 @@ services:
       POSTGRES_USER: ${DB_USER:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"   # solo localhost (herramientas de desarrollo)
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./init-extensions.sql:/docker-entrypoint-initdb.d/init-extensions.sql
@@ -36,8 +34,10 @@ services:
   auth-service:
     build: ./auth-service
     container_name: totalmoda-auth
-    ports:
-      - "8081:8081"
+    # Solo accesible dentro de la red de Docker (vía gateway). No publicar:
+    # los servicios confían en los headers X-User-* que inyecta el gateway.
+    expose:
+      - "8081"
     environment:
       DB_HOST: postgres
       DB_NAME: totalmoda
@@ -66,6 +66,7 @@ services:
       SALES_SERVICE_URL: http://sales-service:8084
       REPORT_SERVICE_URL: http://report-service:8085
       IMAGE_SERVICE_URL: http://image-service:8086
+      CUSTOMER_SERVICE_URL: http://customer-service:8087
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
     depends_on:
@@ -77,8 +78,10 @@ services:
   product-service:
     build: ./product-service
     container_name: totalmoda-product
-    ports:
-      - "8082:8082"
+    # Solo accesible dentro de la red de Docker (vía gateway). No publicar:
+    # los servicios confían en los headers X-User-* que inyecta el gateway.
+    expose:
+      - "8082"
     environment:
       DB_HOST: postgres
       DB_NAME: totalmoda
@@ -95,8 +98,10 @@ services:
   inventory-service:
     build: ./inventory-service
     container_name: totalmoda-inventory
-    ports:
-      - "8083:8083"
+    # Solo accesible dentro de la red de Docker (vía gateway). No publicar:
+    # los servicios confían en los headers X-User-* que inyecta el gateway.
+    expose:
+      - "8083"
     environment:
       DB_HOST: postgres
       DB_NAME: totalmoda
@@ -113,8 +118,10 @@ services:
   sales-service:
     build: ./sales-service
     container_name: totalmoda-sales
-    ports:
-      - "8084:8084"
+    # Solo accesible dentro de la red de Docker (vía gateway). No publicar:
+    # los servicios confían en los headers X-User-* que inyecta el gateway.
+    expose:
+      - "8084"
     environment:
       DB_HOST: postgres
       DB_NAME: totalmoda
@@ -122,6 +129,7 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       PRODUCT_SERVICE_URL: http://product-service:8082
       INVENTORY_SERVICE_URL: http://inventory-service:8083
+      CUSTOMER_SERVICE_URL: http://customer-service:8087
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
     depends_on:
@@ -131,14 +139,18 @@ services:
         condition: service_started
       inventory-service:
         condition: service_started
+      customer-service:
+        condition: service_started
       eureka-server:
         condition: service_healthy
 
   report-service:
     build: ./report-service
     container_name: totalmoda-report
-    ports:
-      - "8085:8085"
+    # Solo accesible dentro de la red de Docker (vía gateway). No publicar:
+    # los servicios confían en los headers X-User-* que inyecta el gateway.
+    expose:
+      - "8085"
     environment:
       SALES_SERVICE_URL: http://sales-service:8084
       INVENTORY_SERVICE_URL: http://inventory-service:8083
@@ -158,8 +170,10 @@ services:
   image-service:
     build: ./image-service
     container_name: totalmoda-image
-    ports:
-      - "8086:8086"
+    # Solo accesible dentro de la red de Docker (vía gateway). No publicar:
+    # los servicios confían en los headers X-User-* que inyecta el gateway.
+    expose:
+      - "8086"
     environment:
       DB_HOST: postgres
       DB_NAME: totalmoda
@@ -169,6 +183,26 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
       AWS_REGION: ${AWS_REGION:-us-east-1}
       AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-totalmoda-images}
+      EUREKA_HOST: eureka-server
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      eureka-server:
+        condition: service_healthy
+
+  customer-service:
+    build: ./customer-service
+    container_name: totalmoda-customer
+    # Solo accesible dentro de la red de Docker (vía gateway). No publicar:
+    # los servicios confían en los headers X-User-* que inyecta el gateway.
+    expose:
+      - "8087"
+    environment:
+      DB_HOST: postgres
+      DB_NAME: totalmoda
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-postgres}
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
     depends_on:
