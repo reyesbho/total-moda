@@ -33,6 +33,8 @@ services:
     url: ${PRODUCT_SERVICE_URL:http://localhost:8082}
   inventory-service:
     url: ${INVENTORY_SERVICE_URL:http://localhost:8083}
+  customer-service:
+    url: ${CUSTOMER_SERVICE_URL:http://localhost:8087}
 
 feign:
   client:
@@ -45,6 +47,10 @@ resilience4j:
   circuitbreaker:
     instances:
       inventory-service:
+        slidingWindowSize: 10
+        failureRateThreshold: 50
+        waitDurationInOpenState: 10s
+      customer-service:
         slidingWindowSize: 10
         failureRateThreshold: 50
         waitDurationInOpenState: 10s

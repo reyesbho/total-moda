@@ -62,7 +62,7 @@ class UserServiceTest {
         given(userRepository.existsByEmail("nuevo@test.com")).willReturn(false);
         given(roleRepository.findByName("CAJERO")).willReturn(Optional.of(cajeroRole));
         given(passwordEncoder.encode("password123")).willReturn("$2a$10$encoded");
-        given(userRepository.save(any(User.class))).willAnswer(inv -> {
+        given(userRepository.saveAndFlush(any(User.class))).willAnswer(inv -> {
             User u = inv.getArgument(0);
             return User.builder()
                     .id(UUID.randomUUID())
@@ -91,7 +91,7 @@ class UserServiceTest {
 
         assertThatThrownBy(() -> userService.createUser(request))
                 .isInstanceOf(EmailAlreadyExistsException.class);
-        verify(userRepository, never()).save(any());
+        verify(userRepository, never()).saveAndFlush(any());
     }
 
     @Test
@@ -101,7 +101,7 @@ class UserServiceTest {
         given(userRepository.existsByEmail("upper@test.com")).willReturn(false);
         given(roleRepository.findByName("CAJERO")).willReturn(Optional.of(cajeroRole));
         given(passwordEncoder.encode(anyString())).willReturn("$2a$10$encoded");
-        given(userRepository.save(any())).willAnswer(inv -> {
+        given(userRepository.saveAndFlush(any())).willAnswer(inv -> {
             User u = inv.getArgument(0);
             return User.builder().id(UUID.randomUUID()).email(u.getEmail())
                     .password(u.getPassword()).fullName(u.getFullName())
@@ -134,9 +134,9 @@ class UserServiceTest {
 
     @Test
     void updateUser_fullNameOnly_updatesName() {
-        UpdateUserRequest request = new UpdateUserRequest("Nuevo Nombre", null, null);
+        UpdateUserRequest request = new UpdateUserRequest("Nuevo Nombre", null, null, null);
         given(userRepository.findById(existingUser.getId())).willReturn(Optional.of(existingUser));
-        given(userRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+        given(userRepository.saveAndFlush(any())).willAnswer(inv -> inv.getArgument(0));
 
         UserResponse response = userService.updateUser(existingUser.getId(), request);
 
@@ -146,14 +146,48 @@ class UserServiceTest {
 
     @Test
     void updateUser_password_encodesNewPassword() {
-        UpdateUserRequest request = new UpdateUserRequest(null, "newpassword123", null);
+        UpdateUserRequest request = new UpdateUserRequest(null, "newpassword123", null, null);
         given(userRepository.findById(existingUser.getId())).willReturn(Optional.of(existingUser));
         given(passwordEncoder.encode("newpassword123")).willReturn("$2a$10$newHash");
-        given(userRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+        given(userRepository.saveAndFlush(any())).willAnswer(inv -> inv.getArgument(0));
 
         userService.updateUser(existingUser.getId(), request);
 
         verify(passwordEncoder).encode("newpassword123");
+    }
+
+    @Test
+    void updateUser_email_updatesAndNormalizesEmail() {
+        UpdateUserRequest request = new UpdateUserRequest(null, null, null, "Nuevo@Test.com");
+        given(userRepository.findById(existingUser.getId())).willReturn(Optional.of(existingUser));
+        given(userRepository.existsByEmail("nuevo@test.com")).willReturn(false);
+        given(userRepository.saveAndFlush(any())).willAnswer(inv -> inv.getArgument(0));
+
+        UserResponse response = userService.updateUser(existingUser.getId(), request);
+
+        assertThat(response.email()).isEqualTo("nuevo@test.com");
+    }
+
+    @Test
+    void updateUser_emailTakenByAnotherUser_throwsConflict() {
+        UpdateUserRequest request = new UpdateUserRequest(null, null, null, "otro@test.com");
+        given(userRepository.findById(existingUser.getId())).willReturn(Optional.of(existingUser));
+        given(userRepository.existsByEmail("otro@test.com")).willReturn(true);
+
+        assertThatThrownBy(() -> userService.updateUser(existingUser.getId(), request))
+                .isInstanceOf(EmailAlreadyExistsException.class);
+        verify(userRepository, never()).saveAndFlush(any());
+    }
+
+    @Test
+    void updateUser_sameEmail_doesNotCheckUniqueness() {
+        UpdateUserRequest request = new UpdateUserRequest(null, null, null, "cajero@test.com");
+        given(userRepository.findById(existingUser.getId())).willReturn(Optional.of(existingUser));
+        given(userRepository.saveAndFlush(any())).willAnswer(inv -> inv.getArgument(0));
+
+        userService.updateUser(existingUser.getId(), request);
+
+        verify(userRepository, never()).existsByEmail(anyString());
     }
 
     @Test

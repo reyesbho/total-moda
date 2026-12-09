@@ -62,7 +62,7 @@ class ProductServiceTest {
         request.setBasePrice(new BigDecimal("89.90"));
 
         given(subcategoryService.findOrThrow(1)).willReturn(subcategory);
-        given(productRepository.save(any())).willReturn(savedProduct);
+        given(productRepository.saveAndFlush(any())).willReturn(savedProduct);
 
         ProductDetailResponse response = productService.create(request, UUID.randomUUID());
 
@@ -75,7 +75,7 @@ class ProductServiceTest {
     @Test
     void getById_notFound_throwsResourceNotFoundException() {
         UUID id = UUID.randomUUID();
-        given(productRepository.findById(id)).willReturn(Optional.empty());
+        given(productRepository.findByIdWithDetails(id)).willReturn(Optional.empty());
 
         assertThatThrownBy(() -> productService.getById(id))
                 .isInstanceOf(ResourceNotFoundException.class);
@@ -91,7 +91,7 @@ class ProductServiceTest {
 
         given(productRepository.findById(id)).willReturn(Optional.of(savedProduct));
         given(subcategoryService.findOrThrow(1)).willReturn(subcategory);
-        given(productRepository.save(any())).willAnswer(inv -> inv.getArgument(0));
+        given(productRepository.saveAndFlush(any())).willAnswer(inv -> inv.getArgument(0));
 
         ProductDetailResponse response = productService.update(id, request);
 

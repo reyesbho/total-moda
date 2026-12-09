@@ -27,10 +27,12 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, ex.getMessage());
     }
 
+    // 422 desde un servicio upstream — hoy puede venir de inventory-service
+    // (stock insuficiente) o de customer-service (crédito insuficiente / cliente inactivo)
     @ExceptionHandler(FeignException.UnprocessableEntity.class)
-    public ProblemDetail handleInsufficientStock(FeignException.UnprocessableEntity ex) {
+    public ProblemDetail handleUpstreamValidationError(FeignException.UnprocessableEntity ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY,
-                "Insufficient stock: " + ex.getMessage());
+                "Upstream validation error: " + ex.getMessage());
     }
 
     @ExceptionHandler(FeignException.class)

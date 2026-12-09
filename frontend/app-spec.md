@@ -157,7 +157,7 @@ Card overflow-hidden p-0
 | Rol | Páginas permitidas |
 |-----|-------------------|
 | `ADMIN` | Todas |
-| `CAJERO` | Dashboard, Ventas (POS + historial), Inventario (consulta) |
+| `CAJERO` | Dashboard, Ventas (POS + historial), Inventario (consulta), Clientes (alta, abonos, consulta — no edición ni ajustes manuales) |
 
 ### 4.2 AdminLayout
 
@@ -180,6 +180,7 @@ AdminSidebar (bg-white border-r, toggle w-64 ↔ w-18, transition-all duration-3
   │       Dashboard           (LayoutDashboard)
   │       Nueva Venta (POS)   (ShoppingCart)
   │       Mis Ventas          (Receipt)
+  │       Clientes            (Contact)
   │     Solo ADMIN:
   │       Todas las Ventas    (ClipboardList)
   │       Productos           (Package)
@@ -239,11 +240,19 @@ tabla de ítems y resumen con total conviven en la misma vista.
 ```
 POSPage
   ├── Panel "Método de pago" + notas (visible desde el inicio)
-  │     RadioGroup: CASH · CARD · CHECK  +  Input notas (opcional)
+  │     RadioGroup: CASH · CARD · TRANSFER · MIXED  +  Input notas (opcional)
   │     Se bloquea (disabled) en cuanto existe una venta DRAFT — el backend no permite
   │     modificar paymentMethod después de creada la venta, así que en cuanto hay saleId
   │     el selector queda fijo, con nota "No se puede cambiar una vez iniciada la venta"
   │     y enlace "Cancelar venta para elegir otro" (dispara cancelSale)
+  │
+  ├── Card "Cliente (opcional)"
+  │     Buscar cliente por nombre/documento (GET /api/v1/customers?search=) y
+  │     seleccionarlo — mismo patrón visual que "Buscar por nombre". Se fija junto con
+  │     el método de pago al crear el draft (`customerId` solo viaja en POST /sales, no
+  │     hay endpoint para asociarlo después) y por eso también se bloquea en cuanto
+  │     existe saleId. Al reanudar una venta (`?saleId=`) resuelve el nombre del cliente
+  │     con GET /api/v1/customers/:id si el estado local se perdió tras recargar.
   │
   ├── Card "Escanear código de barras"
   │     Input con autofoco permanente (se re-enfoca tras cada escaneo, éxito o error)
@@ -267,6 +276,14 @@ POSPage
         Button "Cancelar venta"  → POST /api/v1/sales/:id/cancel
               (variant="destructive", pide confirmación en dialog)
 ```
+
+**Completar venta con cliente asociado:** si la venta tiene `customerId`, "Completar
+venta" abre `CompleteSaleDialog` en vez del `ConfirmDialog` genérico — agrega un campo
+opcional "Monto a crédito" (validado en frontend entre `0` y `sale.totalAmount` antes de
+enviar, para evitar el 409 documentado por backend) y muestra el crédito disponible del
+cliente (`GET /api/v1/customers/:id/balance`) solo como referencia informativa, sin
+bloquear duro contra ese valor — el backend es la fuente de verdad. Sin cliente
+asociado, el comportamiento es idéntico al de siempre (`ConfirmDialog` simple).
 
 **Creación perezosa de la venta:** no hay paso previo de "Crear venta". El draft
 (`POST /api/v1/sales`, con el `paymentMethod` seleccionado hasta ese momento) se crea
@@ -304,14 +321,74 @@ SalesListPage
 SaleDetailPage
   ├── Header: ID venta · Status badge · fecha
   ├── Info: cajero · método de pago · notas
+  │     + si customerId existe: Cliente (nombre, vía GET /api/v1/customers/:id),
+  │       Monto a crédito (creditAmount) y Monto reembolsado (refundAmount) —
+  │       estos dos últimos solo se muestran si no son null
   ├── Tabla de ítems (igual que POS, read-only)
   ├── Total
   └── Acciones (según status y rol)
         DRAFT + CAJERO → Button "Ver en POS" (redirect)
         COMPLETED + ADMIN → Button "Registrar devolución" → POST /api/v1/sales/:id/return
+              (si la venta era a crédito, revierte el cargo en customer-service —
+              ver 5.5 Clientes — y refleja refundAmount en la respuesta)
 ```
 
-### 5.5 Productos (`/#/admin/products`)
+### 5.5 Clientes
+
+| Ruta | Componente | Rol |
+|------|-----------|-----|
+| `/#/admin/customers` | `CustomersListPage` | ADMIN + CAJERO |
+| `/#/admin/customers/:id` | `CustomerDetailPage` | ADMIN + CAJERO |
+
+No hay guard de rol a nivel de ruta (patrón ya usado en el resto del admin): ambas
+páginas son visibles para los dos roles y las acciones restringidas a `ADMIN` (editar
+cliente, desactivar, ajuste manual de saldo) se ocultan/deshabilitan inline según
+`useAuthStore().user.role`, igual que el botón "Registrar devolución" en `SaleDetailPage`.
+
+```
+CustomersListPage
+  ├── Toolbar: título + Button "+ Nuevo cliente"
+  ├── SearchBar (debounced 400ms, por nombre o documento) → resetea a página 0
+  └── Tabla
+        columnas: Nombre · Documento · Teléfono · Saldo actual · Límite de crédito ·
+                  Estado · Acciones
+        Fila clickeable → navega a CustomerDetailPage
+        Acciones (Editar / Desactivar) → solo visibles para ADMIN
+        Paginación inferior (prev/next)
+  └── CustomerDialog (crear/editar, mismo formulario en ambos modos)
+        Campos: Nombre completo (requerido) · Documento · Teléfono ·
+                Correo electrónico · Límite de crédito (vacío = sin límite)
+  └── ConfirmDialog "¿Desactivar cliente?" (soft-delete, conserva historial)
+```
+
+**API:** `GET /api/v1/customers?search=&page=&size=` · `POST /api/v1/customers` ·
+`PUT /api/v1/customers/:id` (ADMIN) · `DELETE /api/v1/customers/:id` (ADMIN)
+
+```
+CustomerDetailPage
+  ├── Header: nombre + badge Activo/Inactivo + documento/teléfono/email
+  ├── StatCards (grid 3 columnas, mismo patrón que Dashboard)
+  │     ├── Saldo actual       → currentBalance   (icono red-500)
+  │     ├── Límite de crédito  → creditLimit ("Sin límite" si null) (icono blue-500)
+  │     └── Crédito disponible → availableCredit  (icono green-500)
+  ├── Tabla "Historial de movimientos" (paginada, más reciente primero)
+  │     columnas: Tipo (badge CHARGE/PAYMENT/ADJUSTMENT/REVERSAL) · Monto · Nota · Fecha
+  └── Panel "Acciones"
+        Button "Registrar abono" (ADMIN + CAJERO) → PaymentDialog
+        Button "Ajuste manual"   (solo ADMIN)      → AdjustmentDialog
+              nota: "Un monto positivo aumenta la deuda; uno negativo la reduce o condona"
+```
+
+**API:**
+- `GET /api/v1/customers/:id` · `GET /api/v1/customers/:id/balance` ·
+  `GET /api/v1/customers/:id/movements?page=&size=`
+- `POST /api/v1/customers/:id/payments` (amount, referenceNote?)
+- `POST /api/v1/customers/:id/adjustments` (amount +/-, referenceNote requerido — solo ADMIN)
+
+> `credit-charges` y `credit-reversals` **no se exponen en el frontend**: son invocados
+> internamente por `sales-service` al completar/devolver una venta a crédito (ver 5.2 y 5.4).
+
+### 5.6 Productos (`/#/admin/products`)
 
 ```
 ProductsListPage
@@ -327,7 +404,7 @@ ProductsListPage
 
 **API:** `GET /api/v1/products?page=&size=&search=`
 
-### 5.6 Formulario de Producto (`/#/admin/products/new` y `/#/admin/products/:id/edit`)
+### 5.7 Formulario de Producto (`/#/admin/products/new` y `/#/admin/products/:id/edit`)
 
 ```
 ProductFormPage
@@ -369,7 +446,7 @@ ProductFormPage
   recurso completo; si `barcode` se omite o se envía `null`, se elimina el código
   existente (por eso el formulario siempre envía el valor actual explícito)
 
-### 5.7 Categorías (`/#/admin/categories`)
+### 5.8 Categorías (`/#/admin/categories`)
 
 ```
 CategoriesPage
@@ -382,7 +459,7 @@ CategoriesPage
 
 **API:** `GET/POST/PUT/DELETE /api/v1/categories`
 
-### 5.8 Subcategorías (`/#/admin/subcategories`)
+### 5.9 Subcategorías (`/#/admin/subcategories`)
 
 Igual que Categorías, añadiendo:
 - Select "Categoría padre" en el formulario (requerido)
@@ -390,13 +467,13 @@ Igual que Categorías, añadiendo:
 
 **API:** `GET/POST/PUT/DELETE /api/v1/subcategories`
 
-### 5.9 Marcas (`/#/admin/brands`)
+### 5.10 Marcas (`/#/admin/brands`)
 
 Igual que Categorías, pero con solo campo Nombre.
 
 **API:** `GET/POST/PUT/DELETE /api/v1/brands`
 
-### 5.10 Inventario (`/#/admin/inventory`)
+### 5.11 Inventario (`/#/admin/inventory`)
 
 ```
 InventoryPage
@@ -416,7 +493,7 @@ InventoryPage
 - `GET /api/v1/inventory/stocks?page=&size=` → lista paginada de stocks (solo ADMIN)
 - `PUT /api/v1/inventory/stocks/adjust` → ajuste de cantidad
 
-### 5.11 Descuentos (`/#/admin/discounts`)
+### 5.12 Descuentos (`/#/admin/discounts`)
 
 ```
 DiscountsPage
@@ -436,7 +513,7 @@ DiscountsPage
 
 **API:** `GET/POST/PUT/DELETE /api/v1/discounts`
 
-### 5.12 Reportes (`/#/admin/reports`)
+### 5.13 Reportes (`/#/admin/reports`)
 
 ```
 ReportsPage
@@ -453,7 +530,7 @@ ReportsPage
 
 La descarga se maneja con `axios({ responseType: 'blob' })` + `URL.createObjectURL`.
 
-### 5.13 Usuarios (`/#/admin/users`) — Solo ADMIN
+### 5.14 Usuarios (`/#/admin/users`) — Solo ADMIN
 
 ```
 UsersPage
@@ -478,7 +555,7 @@ UsersPage
 ### 6.1 UI (src/components/ui/)
 
 Wrappers shadcn/Radix ya conocidos:
-`Button` · `Card` · `Input` · `Label` · `Separator` · `RadioGroup` · `Checkbox` · `Select` · `Switch` · `Dialog` · `Sheet` · `Badge` · `Skeleton`
+`Button` · `Card` · `Input` · `Textarea` · `Label` · `Separator` · `RadioGroup` · `Checkbox` · `Select` · `Switch` · `Dialog` · `Sheet` · `Badge` · `Skeleton` · `Table`
 
 ### 6.2 Custom (src/components/custom/)
 
@@ -520,7 +597,10 @@ src/
 ├── api/
 │   └── totalModa.api.ts          # instancia Axios con interceptor
 ├── interfaces/
-│   └── index.ts                  # tipos globales: Product, Variant, Sale, User…
+│   └── index.ts                  # tipos globales: Product, Variant, Sale, User, Customer…
+├── constants/
+│   ├── sale-status.ts            # labels/colores de SaleStatus y PaymentMethod
+│   └── customer.ts               # labels/colores de CreditMovementType
 ├── lib/
 │   └── utils.ts                  # cn(), currencyFormatter()
 ├── router/
@@ -570,10 +650,21 @@ src/
         │   ├── POSPage.tsx
         │   ├── SalesListPage.tsx
         │   └── SaleDetailPage.tsx
+        ├── customers/
+        │   ├── CustomersListPage.tsx
+        │   └── CustomerDetailPage.tsx
         ├── discounts/DiscountsPage.tsx
         ├── reports/ReportsPage.tsx
         └── users/UsersPage.tsx
 ```
+
+`admin/actions/customers/` sigue el mismo patrón de dos capas que el resto del dominio:
+`getCustomers`, `getCustomerDetail`, `getCustomerBalance`, `getCustomerMovements`,
+`customerActions` (create/update/deactivate) y `creditMovementActions` (payments/adjustments).
+Los hooks correspondientes viven en `admin/hooks/useCustomers.tsx`,
+`useCustomerDetail.tsx` (detalle + balance + movimientos) y `useCustomerMutations.tsx`
+(expone también `invalidateCustomerQueries`, reutilizado por `useSaleMutations` para
+refrescar el saldo del cliente al completar/devolver una venta a crédito).
 
 ---
 
@@ -592,6 +683,7 @@ src/
 | 9 | Admin: Inventario + Descuentos | Media |
 | 10 | Admin: Reportes (descarga Excel) | Media |
 | 11 | Admin: Usuarios | Baja |
+| 12 | Admin: Clientes + ventas a crédito ("fiado") — agregado tras la fase inicial | Alta |
 
 ---
 

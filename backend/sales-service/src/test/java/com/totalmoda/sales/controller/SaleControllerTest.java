@@ -58,7 +58,7 @@ class SaleControllerTest {
         saleId = UUID.randomUUID();
         draftSaleResponse = new SaleResponse(
                 saleId, cashierId, PaymentMethod.CASH, SaleStatus.DRAFT,
-                null, null, List.of(), null, Instant.now());
+                null, null, null, null, null, List.of(), null, Instant.now());
     }
 
     @Test
@@ -108,14 +108,14 @@ class SaleControllerTest {
     void complete_draftSaleWithItems_returns200() throws Exception {
         SaleResponse completedResponse = new SaleResponse(
                 saleId, cashierId, PaymentMethod.CASH, SaleStatus.COMPLETED,
-                new BigDecimal("180.00"), null,
+                new BigDecimal("180.00"), null, null, null, null,
                 List.of(new SaleItemResponse(UUID.randomUUID(), UUID.randomUUID(),
                         "Blusa Floral", "SKU-001", "M", "Azul",
                         new BigDecimal("90.00"), new BigDecimal("100.00"), "10% Off",
                         2, new BigDecimal("180.00"))),
                 Instant.now(), Instant.now());
 
-        given(saleService.complete(saleId)).willReturn(completedResponse);
+        given(saleService.complete(eq(saleId), any())).willReturn(completedResponse);
 
         mockMvc.perform(post("/api/v1/sales/{id}/complete", saleId))
                 .andExpect(status().isOk())
@@ -125,7 +125,7 @@ class SaleControllerTest {
 
     @Test
     void complete_emptySale_returns409() throws Exception {
-        given(saleService.complete(saleId))
+        given(saleService.complete(eq(saleId), any()))
                 .willThrow(new InvalidSaleStateException("Sale has no items"));
 
         mockMvc.perform(post("/api/v1/sales/{id}/complete", saleId))
@@ -136,7 +136,7 @@ class SaleControllerTest {
     void cancel_draftSale_returns200() throws Exception {
         SaleResponse cancelledResponse = new SaleResponse(
                 saleId, cashierId, PaymentMethod.CASH, SaleStatus.CANCELLED,
-                null, null, List.of(), null, Instant.now());
+                null, null, null, null, null, List.of(), null, Instant.now());
 
         given(saleService.cancel(saleId)).willReturn(cancelledResponse);
 
@@ -153,7 +153,7 @@ class SaleControllerTest {
 
         SaleResponse withItem = new SaleResponse(
                 saleId, cashierId, PaymentMethod.CASH, SaleStatus.DRAFT,
-                null, null,
+                null, null, null, null, null,
                 List.of(new SaleItemResponse(UUID.randomUUID(), request.getVariantId(),
                         "Blusa", "SKU-001", "M", "Rojo",
                         new BigDecimal("90.00"), new BigDecimal("90.00"), null,

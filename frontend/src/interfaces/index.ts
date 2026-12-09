@@ -132,7 +132,7 @@ export interface StockResponse {
 }
 
 // Ventas
-export type PaymentMethod = 'CASH' | 'CARD' | 'CHECK'
+export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'MIXED'
 export type SaleStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'RETURNED'
 
 export interface SaleItem {
@@ -156,6 +156,9 @@ export interface Sale {
   status: SaleStatus
   totalAmount: number
   notes: string | null
+  customerId: string | null
+  creditAmount: number | null
+  refundAmount: number | null
   items: SaleItem[]
   completedAt: string | null
   createdAt: string
@@ -189,4 +192,46 @@ export interface DashboardStats {
     unitsSold: number
     revenue: number
   }[]
+}
+
+// Clientes / Crédito ("fiado")
+export interface Customer {
+  id: string
+  fullName: string
+  documentId: string | null
+  phone: string | null
+  email: string | null
+  active: boolean
+  creditLimit: number | null
+  currentBalance: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CustomerPayload {
+  fullName: string
+  documentId?: string
+  phone?: string
+  email?: string
+  creditLimit?: number
+}
+
+export interface CustomerBalance {
+  customerId: string
+  currentBalance: number
+  creditLimit: number | null
+  availableCredit: number | null
+}
+
+export type CreditMovementType = 'CHARGE' | 'PAYMENT' | 'ADJUSTMENT' | 'REVERSAL'
+
+export interface CreditMovement {
+  id: string
+  customerId: string
+  movementType: CreditMovementType
+  amount: number
+  saleId: string | null
+  referenceNote: string | null
+  createdBy: string
+  createdAt: string
 }

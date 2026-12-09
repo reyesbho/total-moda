@@ -24,6 +24,8 @@ const InventoryPage = lazy(() => import('@/admin/pages/inventory/InventoryPage')
 const DiscountsPage = lazy(() => import('@/admin/pages/discounts/DiscountsPage'))
 const UsersPage = lazy(() => import('@/admin/pages/users/UsersPage'))
 const ReportsPage = lazy(() => import('@/admin/pages/reports/ReportsPage'))
+const CustomersListPage = lazy(() => import('@/admin/pages/customers/CustomersListPage'))
+const CustomerDetailPage = lazy(() => import('@/admin/pages/customers/CustomerDetailPage'))
 
 export const router = createHashRouter([
   {
@@ -208,6 +210,22 @@ export const router = createHashRouter([
         element: (
           <Suspense fallback={null}>
             <ReportsPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'customers',
+        element: (
+          <Suspense fallback={null}>
+            <CustomersListPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: 'customers/:id',
+        element: (
+          <Suspense fallback={null}>
+            <CustomerDetailPage />
           </Suspense>
         ),
       },

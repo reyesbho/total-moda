@@ -48,7 +48,11 @@ public class ProductService {
                 .active(request.isActive())
                 .createdBy(createdBy)
                 .build();
-        return ProductDetailResponse.from(productRepository.save(product));
+        // saveAndFlush: @CreationTimestamp/@UpdateTimestamp only populate the
+        // in-memory entity when Hibernate executes the INSERT, which a plain
+        // save() defers until commit — without the flush, createdAt/updatedAt
+        // would be null in this response.
+        return ProductDetailResponse.from(productRepository.saveAndFlush(product));
     }
 
     @Transactional
@@ -63,7 +67,7 @@ public class ProductService {
         product.setDescription(request.getDescription());
         product.setBasePrice(request.getBasePrice());
         product.setActive(request.isActive());
-        return ProductDetailResponse.from(productRepository.save(product));
+        return ProductDetailResponse.from(productRepository.saveAndFlush(product));
     }
 
     @Transactional

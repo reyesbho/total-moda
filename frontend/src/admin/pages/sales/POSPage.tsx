@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
+  ArrowLeftRight,
   Banknote,
   Barcode,
+  Blend,
+  Contact,
   CreditCard,
   DollarSign,
-  FileText,
   Loader2,
   Lock,
   Search,
@@ -27,6 +29,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog'
 import { useSale } from '@/admin/hooks/useSale'
 import {
@@ -40,15 +50,23 @@ import {
   searchVariantsByNameAction,
   searchVariantByBarcodeAction,
 } from '@/admin/actions/sales/searchVariants.action'
+import { getCustomersAction } from '@/admin/actions/customers/getCustomers.action'
+import { useCustomerBalance, useCustomerDetail } from '@/admin/hooks/useCustomerDetail'
 import { useAuthStore } from '@/auth/store/auth.store'
 import { cn, currencyFormatter } from '@/lib/utils'
 import { extractErrorMessage } from '@/lib/api-error'
 import { PAYMENT_LABELS, PAYMENT_COLORS } from '@/constants/sale-status'
-import type { PaymentMethod, VariantSearchResult } from '@/interfaces'
+import type { Customer, PaymentMethod, Sale, VariantSearchResult } from '@/interfaces'
 
 interface NameSearchState {
   loading: boolean
   results: VariantSearchResult[]
+  notFound: boolean
+}
+
+interface CustomerSearchState {
+  loading: boolean
+  results: Customer[]
   notFound: boolean
 }
 
@@ -57,12 +75,13 @@ interface PendingAdd {
   label: string
 }
 
-const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'CARD', 'CHECK']
+const PAYMENT_METHODS: PaymentMethod[] = ['CASH', 'CARD', 'TRANSFER', 'MIXED']
 
 const PAYMENT_ICONS: Record<PaymentMethod, LucideIcon> = {
   CASH: Banknote,
   CARD: CreditCard,
-  CHECK: FileText,
+  TRANSFER: ArrowLeftRight,
+  MIXED: Blend,
 }
 
 export default function POSPage() {
@@ -87,6 +106,16 @@ export default function POSPage() {
   const [barcodeLoading, setBarcodeLoading] = useState(false)
   const barcodeInputRef = useRef<HTMLInputElement>(null)
 
+  // Cliente opcional — se fija junto con el método de pago al crear el draft; no hay
+  // endpoint para asociarlo después, por eso se bloquea igual que el resto de campos previos.
+  const [customerSearchInput, setCustomerSearchInput] = useState('')
+  const [customerSearch, setCustomerSearch] = useState<CustomerSearchState>({
+    loading: false,
+    results: [],
+    notFound: false,
+  })
+  const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
+
   // Ítem que espera a que exista la venta (draft creado de forma perezosa) antes de poder agregarse
   const [pendingAdd, setPendingAdd] = useState<PendingAdd | null>(null)
   const [busyVariantId, setBusyVariantId] = useState<string | null>(null)
@@ -105,6 +134,14 @@ export default function POSPage() {
   const isLocked = !!saleId
   const displayedPaymentMethod = sale?.paymentMethod ?? paymentMethod
   const displayedNotes = sale?.notes ?? notes
+
+  // Cuando se retoma una venta (saleId en la URL) el cliente ya quedó fijado en el draft
+  // pero el estado local `selectedCustomer` está vacío tras recargar la página — se
+  // resuelve el nombre consultando el detalle del cliente de la venta.
+  const { data: resumedCustomer } = useCustomerDetail(
+    isLocked && !selectedCustomer ? sale?.customerId ?? null : null
+  )
+  const displayedCustomer = selectedCustomer ?? resumedCustomer ?? null
 
   // Mantiene el foco en el input de escaneo para permitir lecturas continuas del lector físico
   useEffect(() => {
@@ -153,7 +190,11 @@ export default function POSPage() {
     setPendingAdd({ variantId, label })
     if (!createSale.isPending) {
       createSale.mutate(
-        { paymentMethod, notes: notes.trim() || undefined },
+        {
+          paymentMethod,
+          notes: notes.trim() || undefined,
+          customerId: selectedCustomer?.id,
+        },
         {
           onError: () => {
             setPendingAdd(null)
@@ -162,6 +203,24 @@ export default function POSPage() {
         }
       )
     }
+  }
+
+  async function handleCustomerSearch() {
+    const query = customerSearchInput.trim()
+    if (!query) return
+    setCustomerSearch({ loading: true, results: [], notFound: false })
+    try {
+      const page = await getCustomersAction({ search: query, size: 5 })
+      setCustomerSearch({ loading: false, results: page.content, notFound: page.empty })
+    } catch {
+      setCustomerSearch({ loading: false, results: [], notFound: true })
+    }
+  }
+
+  function handleSelectCustomer(customer: Customer) {
+    setSelectedCustomer(customer)
+    setCustomerSearchInput('')
+    setCustomerSearch({ loading: false, results: [], notFound: false })
   }
 
   async function handleNameSearch() {
@@ -273,6 +332,88 @@ export default function POSPage() {
             />
           </div>
         </div>
+      </section>
+
+      {/* Cliente opcional — mismo patrón visual que "Buscar por nombre"; se bloquea junto
+          con método de pago y notas en cuanto existe el draft. */}
+      <section className="mt-4 bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-5">
+        <h2 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
+          <Contact className="h-4 w-4 text-gray-400" />
+          Cliente (opcional)
+        </h2>
+
+        {displayedCustomer ? (
+          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-3 bg-gray-50">
+            <div className="text-sm">
+              <p className="font-medium text-gray-900">{displayedCustomer.fullName}</p>
+              <p className="text-gray-500">
+                {displayedCustomer.documentId ?? 'Sin documento'} · Saldo actual:{' '}
+                {currencyFormatter(displayedCustomer.currentBalance)}
+              </p>
+            </div>
+            {!isLocked && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSelectedCustomer(null)}
+              >
+                Quitar
+              </Button>
+            )}
+          </div>
+        ) : isLocked ? (
+          <p className="text-sm text-muted-foreground">Venta sin cliente asociado.</p>
+        ) : (
+          <>
+            <div className="flex gap-2">
+              <div className="relative flex-1">
+                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Input
+                  placeholder="Buscar por nombre o documento..."
+                  className="pl-9"
+                  value={customerSearchInput}
+                  onChange={(e) => setCustomerSearchInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') void handleCustomerSearch()
+                  }}
+                />
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => void handleCustomerSearch()}
+                disabled={customerSearch.loading}
+              >
+                {customerSearch.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buscar'}
+              </Button>
+            </div>
+
+            {customerSearch.notFound && (
+              <p className="text-red-500 text-sm mt-2">No se encontraron clientes</p>
+            )}
+
+            {customerSearch.results.length > 0 && (
+              <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
+                {customerSearch.results.map((customer) => (
+                  <div
+                    key={customer.id}
+                    className="flex items-center justify-between rounded-lg border border-gray-200 p-3 bg-gray-50"
+                  >
+                    <div className="text-sm">
+                      <p className="font-medium">{customer.fullName}</p>
+                      <p className="text-gray-500">
+                        {customer.documentId ?? 'Sin documento'} · Saldo actual:{' '}
+                        {currencyFormatter(customer.currentBalance)}
+                      </p>
+                    </div>
+                    <Button size="sm" onClick={() => handleSelectCustomer(customer)}>
+                      Seleccionar
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </>
+        )}
       </section>
 
       <div className="grid lg:grid-cols-3 gap-6 mt-6">
@@ -499,18 +640,30 @@ export default function POSPage() {
         </aside>
       </div>
 
-      <ConfirmDialog
-        open={confirmComplete}
-        title="¿Completar venta?"
-        description="Se descontará el stock y la venta quedará registrada."
-        confirmLabel="Completar"
-        variant="default"
-        onConfirm={() => {
-          setConfirmComplete(false)
-          completeSale.mutate()
-        }}
-        onCancel={() => setConfirmComplete(false)}
-      />
+      {confirmComplete && sale && sale.customerId ? (
+        <CompleteSaleDialog
+          sale={sale}
+          isPending={completeSale.isPending}
+          onConfirm={(creditAmount) => {
+            setConfirmComplete(false)
+            completeSale.mutate({ creditAmount })
+          }}
+          onCancel={() => setConfirmComplete(false)}
+        />
+      ) : (
+        <ConfirmDialog
+          open={confirmComplete}
+          title="¿Completar venta?"
+          description="Se descontará el stock y la venta quedará registrada."
+          confirmLabel="Completar"
+          variant="default"
+          onConfirm={() => {
+            setConfirmComplete(false)
+            completeSale.mutate(undefined)
+          }}
+          onCancel={() => setConfirmComplete(false)}
+        />
+      )}
 
       <ConfirmDialog
         open={confirmCancel}
@@ -525,6 +678,89 @@ export default function POSPage() {
         onCancel={() => setConfirmCancel(false)}
       />
     </div>
+  )
+}
+
+// Diálogo de confirmación al completar una venta con cliente asociado: permite fijar
+// cuánto queda a crédito ("fiado"). Sin cliente, POSPage usa el ConfirmDialog genérico
+// de siempre — este formulario solo aparece cuando aplica.
+function CompleteSaleDialog({
+  sale,
+  isPending,
+  onConfirm,
+  onCancel,
+}: {
+  sale: Sale
+  isPending: boolean
+  onConfirm: (creditAmount?: number) => void
+  onCancel: () => void
+}) {
+  const [creditAmount, setCreditAmount] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const { data: balance } = useCustomerBalance(sale.customerId)
+
+  function handleConfirm() {
+    const trimmed = creditAmount.trim()
+    if (!trimmed) {
+      onConfirm(undefined)
+      return
+    }
+    const amount = Number(trimmed)
+    if (Number.isNaN(amount) || amount < 0 || amount > sale.totalAmount) {
+      setError(`El monto a crédito debe estar entre 0 y ${currencyFormatter(sale.totalAmount)}`)
+      return
+    }
+    onConfirm(amount)
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onCancel() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>¿Completar venta?</DialogTitle>
+          <DialogDescription>
+            Se descontará el stock y la venta quedará registrada.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="credit-amount">Monto a crédito (opcional)</Label>
+          <Input
+            id="credit-amount"
+            type="number"
+            min={0}
+            max={sale.totalAmount}
+            step="0.01"
+            placeholder="0.00"
+            value={creditAmount}
+            onChange={(e) => {
+              setCreditAmount(e.target.value)
+              setError(null)
+            }}
+          />
+          {error && <p className="text-xs text-destructive">{error}</p>}
+          <p className="text-xs text-gray-500">
+            {balance
+              ? `Crédito disponible del cliente: ${
+                  balance.availableCredit != null
+                    ? currencyFormatter(balance.availableCredit)
+                    : 'sin límite'
+                }`
+              : 'Total de la venta: ' + currencyFormatter(sale.totalAmount)}
+          </p>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={onCancel}>
+            Cancelar
+          </Button>
+          <Button onClick={handleConfirm} disabled={isPending}>
+            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Completar
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   )
 }
 

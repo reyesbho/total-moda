@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   ShoppingCart,
   Receipt,
+  Contact,
   ClipboardList,
   Package,
   Layers,
@@ -33,6 +34,7 @@ const sharedNavItems: NavItem[] = [
   { label: 'Dashboard', to: '/admin', icon: LayoutDashboard },
   { label: 'Nueva Venta', to: '/admin/sales/new', icon: ShoppingCart },
   { label: 'Mis Ventas', to: '/admin/sales/my', icon: Receipt },
+  { label: 'Clientes', to: '/admin/customers', icon: Contact },
 ]
 
 const adminNavItems: NavItem[] = [

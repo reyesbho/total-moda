@@ -51,7 +51,13 @@ public class StockService {
         int delta = Math.abs(request.getQuantity() - stock.getQuantity());
 
         stock.setQuantity(request.getQuantity());
-        stockRepository.save(stock);
+        // saveAndFlush: @UpdateTimestamp only populates the in-memory entity
+        // when Hibernate executes the INSERT/UPDATE, which a plain save()
+        // defers until commit — without the flush, updatedAt would be null
+        // (new stock row) or stale (existing row) in this response. Use the
+        // returned entity, not the original reference, since save() returns a
+        // different managed instance for the merge (existing row) case.
+        Stock savedStock = stockRepository.saveAndFlush(stock);
 
         entryRepository.save(InventoryEntry.builder()
                 .variantId(request.getVariantId())
@@ -61,7 +67,7 @@ public class StockService {
                 .createdBy(createdBy)
                 .build());
 
-        return StockResponse.from(stock);
+        return StockResponse.from(savedStock);
     }
 
     @Transactional

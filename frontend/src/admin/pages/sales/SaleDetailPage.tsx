@@ -15,6 +15,7 @@ import {
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog'
 import { useSale } from '@/admin/hooks/useSale'
 import { useReturnSale } from '@/admin/hooks/useSaleMutations'
+import { useCustomerDetail } from '@/admin/hooks/useCustomerDetail'
 import { useAuthStore } from '@/auth/store/auth.store'
 import { cn, currencyFormatter, formatDate } from '@/lib/utils'
 import { SALE_STATUS_LABELS, SALE_STATUS_COLORS, PAYMENT_LABELS } from '@/constants/sale-status'
@@ -29,6 +30,7 @@ export default function SaleDetailPage() {
 
   const { data: sale, isLoading, isError } = useSale(id ?? null)
   const returnSale = useReturnSale(id ?? '')
+  const { data: customer } = useCustomerDetail(sale?.customerId ?? null)
 
   if (isLoading) {
     return (
@@ -104,6 +106,30 @@ export default function SaleDetailPage() {
                   {formatDate(sale.completedAt)}
                 </p>
               </div>
+              {sale.customerId && (
+                <div>
+                  <p className="text-gray-500">Cliente</p>
+                  <p className="font-medium mt-0.5">
+                    {customer?.fullName ?? sale.customerId.slice(0, 8)}
+                  </p>
+                </div>
+              )}
+              {sale.creditAmount != null && (
+                <div>
+                  <p className="text-gray-500">Monto a crédito</p>
+                  <p className="font-medium mt-0.5">
+                    {currencyFormatter(sale.creditAmount)}
+                  </p>
+                </div>
+              )}
+              {sale.refundAmount != null && (
+                <div>
+                  <p className="text-gray-500">Monto reembolsado</p>
+                  <p className="font-medium mt-0.5">
+                    {currencyFormatter(sale.refundAmount)}
+                  </p>
+                </div>
+              )}
             </div>
             {sale.notes && (
               <div className="mt-4 border-t pt-4 text-sm">

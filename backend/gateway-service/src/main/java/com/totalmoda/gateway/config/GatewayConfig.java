@@ -32,6 +32,9 @@ public class GatewayConfig {
     @Value("${services.image-service.url}")
     private String imageServiceUrl;
 
+    @Value("${services.customer-service.url}")
+    private String customerServiceUrl;
+
     @Bean
     public RouteLocator routeLocator(RouteLocatorBuilder builder) {
         return builder.routes()
@@ -112,6 +115,11 @@ public class GatewayConfig {
                         .path("/api/v1/reports/**")
                         .filters(f -> f.filter(jwtFilter))
                         .uri(reportServiceUrl))
+
+                .route("customer-service", r -> r
+                        .path("/api/v1/customers/**")
+                        .filters(f -> f.filter(jwtFilter))
+                        .uri(customerServiceUrl))
 
                 // Image service — GET is public, POST/DELETE require JWT
                 .route("image-service-public", r -> r

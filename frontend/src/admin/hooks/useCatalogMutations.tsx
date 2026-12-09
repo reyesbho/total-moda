@@ -25,6 +25,7 @@ export function useCreateCategory() {
     mutationFn: createCategoryAction,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'categories'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'catalog', 'categories'] })
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] })
       toast.success('Categoría creada')
     },
@@ -67,6 +68,7 @@ export function useCreateSubcategory() {
     mutationFn: createSubcategoryAction,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'subcategories'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'catalog', 'subcategories'] })
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] })
       toast.success('Subcategoría creada')
     },
@@ -109,6 +111,7 @@ export function useCreateBrand() {
     mutationFn: createBrandAction,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['admin', 'brands'] })
+      void queryClient.invalidateQueries({ queryKey: ['admin', 'catalog', 'brands'] })
       void queryClient.invalidateQueries({ queryKey: ['admin', 'products'] })
       toast.success('Marca creada')
     },

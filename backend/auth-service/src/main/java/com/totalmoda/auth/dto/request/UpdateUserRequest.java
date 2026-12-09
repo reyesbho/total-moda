@@ -1,5 +1,6 @@
 package com.totalmoda.auth.dto.request;
 
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.AllArgsConstructor;
@@ -21,4 +22,8 @@ public class UpdateUserRequest {
 
     @Pattern(regexp = "ADMIN|CAJERO", message = "El rol debe ser ADMIN o CAJERO")
     private String role;
+
+    @Email(message = "Formato de email inválido")
+    @Size(max = 150)
+    private String email;
 }
