@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useAuthStore } from '@/auth/store/auth.store'
 import {
   Table,
   TableBody,
@@ -149,7 +150,8 @@ function StockBadge({ quantity }: { quantity: number }) {
 
 interface StockRowProps {
   item: StockItem
-  onAdjust: (item: StockItem, variant: VariantDetail) => void
+  /** Ausente en modo consulta (cajero): no se muestra el botón de ajuste */
+  onAdjust?: (item: StockItem, variant: VariantDetail) => void
 }
 
 function StockRow({ item, onAdjust }: StockRowProps) {
@@ -180,17 +182,19 @@ function StockRow({ item, onAdjust }: StockRowProps) {
       <TableCell>
         {formatDate(item.updatedAt)}
       </TableCell>
-      <TableCell>
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={isLoading || !variant}
-          onClick={() => { if (variant) onAdjust(item, variant) }}
-          aria-label={variant ? `Ajustar stock de ${variant.productName}` : 'Cargando...'}
-        >
-          <SlidersHorizontal className="h-4 w-4" />
-        </Button>
-      </TableCell>
+      {onAdjust && (
+        <TableCell>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={isLoading || !variant}
+            onClick={() => { if (variant) onAdjust(item, variant) }}
+            aria-label={variant ? `Ajustar stock de ${variant.productName}` : 'Cargando...'}
+          >
+            <SlidersHorizontal className="h-4 w-4" />
+          </Button>
+        </TableCell>
+      )}
     </TableRow>
   )
 }
@@ -205,6 +209,8 @@ const PAGE_SIZE = 20
 export default function InventoryPage() {
   const [page, setPage] = useState(0)
   const [adjustTarget, setAdjustTarget] = useState<AdjustTarget | null>(null)
+  // El cajero consulta el stock; solo ADMIN puede ajustarlo (el backend también lo exige)
+  const canAdjust = useAuthStore((s) => s.user?.role === 'ADMIN')
 
   const { data, isLoading } = useStocks({ page, size: PAGE_SIZE })
 
@@ -216,6 +222,9 @@ export default function InventoryPage() {
     <div>
       <div className="flex justify-between items-center">
         <h1 className="text-2xl font-semibold text-gray-900">Inventario</h1>
+        {!canAdjust && (
+          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">Solo consulta</span>
+        )}
       </div>
 
       {data && (
@@ -248,7 +257,7 @@ export default function InventoryPage() {
                 <TableHead>Color</TableHead>
                 <TableHead>Stock actual</TableHead>
                 <TableHead>Ultima actualizacion</TableHead>
-                <TableHead className="w-10" />
+                {canAdjust && <TableHead className="w-10" />}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -256,8 +265,10 @@ export default function InventoryPage() {
                 <StockRow
                   key={item.id}
                   item={item}
-                  onAdjust={(stockItem, variant) =>
-                    setAdjustTarget({ item: stockItem, variant })
+                  onAdjust={
+                    canAdjust
+                      ? (stockItem, variant) => setAdjustTarget({ item: stockItem, variant })
+                      : undefined
                   }
                 />
               ))}
@@ -290,7 +301,7 @@ export default function InventoryPage() {
         </div>
       )}
 
-      {adjustTarget && (
+      {canAdjust && adjustTarget && (
         <AdjustDialog
           item={adjustTarget.item}
           variant={adjustTarget.variant}

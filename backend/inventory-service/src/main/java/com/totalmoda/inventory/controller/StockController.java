@@ -25,8 +25,9 @@ public class StockController {
     private final StockService stockService;
     private final InventoryEntryService entryService;
 
+    /** Consulta de stock: ADMIN y CAJERO (para responder "¿hay talla M?"). Ajustar sigue siendo solo ADMIN. */
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CAJERO')")
     public Page<StockResponse> listAll(@PageableDefault(size = 20) Pageable pageable) {
         return stockService.listAll(pageable);
     }

@@ -35,6 +35,8 @@ const sharedNavItems: NavItem[] = [
   { label: 'Nueva Venta', to: '/admin/sales/new', icon: ShoppingCart },
   { label: 'Mis Ventas', to: '/admin/sales/my', icon: Receipt },
   { label: 'Clientes', to: '/admin/customers', icon: Contact },
+  // Cajero: solo consulta (el ajuste de stock se oculta en InventoryPage y el backend lo exige ADMIN)
+  { label: 'Inventario', to: '/admin/inventory', icon: Warehouse },
 ]
 
 const adminNavItems: NavItem[] = [
@@ -42,7 +44,6 @@ const adminNavItems: NavItem[] = [
   { label: 'Productos', to: '/admin/products', icon: Package },
   { label: 'Categorías', to: '/admin/categories', icon: Layers },
   { label: 'Marcas', to: '/admin/brands', icon: Tag },
-  { label: 'Inventario', to: '/admin/inventory', icon: Warehouse },
   { label: 'Descuentos', to: '/admin/discounts', icon: TicketPercent },
   { label: 'Reportes', to: '/admin/reports', icon: BarChart3 },
   { label: 'Usuarios', to: '/admin/users', icon: Users },

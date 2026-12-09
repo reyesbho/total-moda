@@ -92,7 +92,7 @@ The Axios interceptor in `src/api/totalModa.api.ts` reads `token` from `localSto
 | Role | Access |
 |------|--------|
 | `ADMIN` | Full access to all admin pages |
-| `CAJERO` | Dashboard, POS (new sale), own sales history, sale detail, customers (credit). Everything else is wrapped in `RequireRole` in `src/router/index.tsx` (keep it in sync with `AdminSidebar`) |
+| `CAJERO` | Dashboard, POS (new sale), own sales history, sale detail, customers (credit), inventory (read-only: the adjust button is hidden and `PUT /inventory/stocks/adjust` is ADMIN-only). Everything else is wrapped in `RequireRole` in `src/router/index.tsx` (keep it in sync with `AdminSidebar`) |
 
 ### Key shared utilities (`src/lib/utils.ts`)
 

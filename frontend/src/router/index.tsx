@@ -142,6 +142,14 @@ export const router = createBrowserRouter([
           </Suspense>
         ),
       },
+      {
+        path: 'inventory',
+        element: (
+          <Suspense fallback={null}>
+            <InventoryPage />
+          </Suspense>
+        ),
+      },
       // Solo ADMIN: un cajero que escriba la URL ve "Acceso restringido" (el backend también lo rechaza)
       {
         element: <RequireRole roles={['ADMIN']} />,
@@ -199,14 +207,6 @@ export const router = createBrowserRouter([
             element: (
               <Suspense fallback={null}>
                 <BrandsPage />
-              </Suspense>
-            ),
-          },
-          {
-            path: 'inventory',
-            element: (
-              <Suspense fallback={null}>
-                <InventoryPage />
               </Suspense>
             ),
           },

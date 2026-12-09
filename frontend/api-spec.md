@@ -1213,7 +1213,7 @@ Base path: `/api/v1/inventory/stocks`
 ### GET /api/v1/inventory/stocks
 
 Lista paginada de todos los stocks.  
-**Rol:** Solo `ADMIN`
+**Rol:** `ADMIN` o `CAJERO` (el cajero solo consulta; ajustar e historial siguen siendo solo `ADMIN`)
 
 **Query params:** `page`, `size`, `sort`
 
