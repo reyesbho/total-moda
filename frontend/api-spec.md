@@ -942,6 +942,19 @@ Lista variantes de un producto.
 
 ---
 
+### GET /api/v1/variants/search
+
+Búsqueda para la consulta de inventario: nombre de producto o SKU (contiene, sin distinguir mayúsculas; `%` y `_` como texto) o código de barras **exacto**. Incluye variantes y productos inactivos (campo `active`). Orden: nombre de producto, SKU.  
+**Rol:** Cualquiera autenticado
+
+**Query params:** `q` (requerido), `page` (default 0), `size` (default 20, máx. 50)
+
+**Response `200 OK`:** `Page<VariantSearchResponse>` (`id`, `sku`, `size`, `color`, `effectivePrice`, `active`, `productId`, `productName`, `basePrice`).
+
+> Distinto de `GET /api/v1/products/variants/search` (POS), que solo busca por nombre y solo variantes activas.
+
+---
+
 ### GET /api/v1/variants/{id}
 
 Obtiene una variante por ID.  
@@ -1238,6 +1251,19 @@ Lista paginada de todos los stocks.
   "empty": false
 }
 ```
+
+---
+
+### GET /api/v1/inventory/stocks/by-variants
+
+Stock de varias variantes en una sola llamada (lo usa la búsqueda del inventario).  
+**Rol:** `ADMIN` o `CAJERO`
+
+**Query params:** `variantIds` — UUIDs separados por coma (1 a 100).
+
+**Response `200 OK`:** `StockResponse[]` (mismo formato que el listado). Las variantes sin registro de stock no se incluyen; el frontend las muestra con cantidad 0.
+
+**Errores:** `400` si la lista está vacía o tiene más de 100 elementos.
 
 ---
 

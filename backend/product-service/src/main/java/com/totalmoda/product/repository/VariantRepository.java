@@ -48,4 +48,24 @@ public interface VariantRepository extends JpaRepository<Variant, UUID> {
 
     @Query("SELECT DISTINCT v.color FROM Variant v WHERE v.active = true AND v.product.active = true ORDER BY v.color")
     List<String> findDistinctPublicColors();
+
+    /**
+     * Búsqueda para la consulta de inventario: nombre de producto o SKU (contiene, sin distinguir
+     * mayúsculas) o código de barras exacto. Incluye variantes y productos inactivos porque el
+     * inventario también los lista. {@code pattern} debe venir con comodines LIKE ya escapados.
+     */
+    @Query(value = """
+            SELECT v FROM Variant v JOIN FETCH v.product p
+            WHERE LOWER(p.name) LIKE :pattern ESCAPE '\\'
+               OR LOWER(v.sku) LIKE :pattern ESCAPE '\\'
+               OR v.barcode = :exact
+            ORDER BY p.name, v.sku
+            """,
+            countQuery = """
+            SELECT COUNT(v) FROM Variant v JOIN v.product p
+            WHERE LOWER(p.name) LIKE :pattern ESCAPE '\\'
+               OR LOWER(v.sku) LIKE :pattern ESCAPE '\\'
+               OR v.barcode = :exact
+            """)
+    Page<Variant> searchForInventory(@Param("pattern") String pattern, @Param("exact") String exact, Pageable pageable);
 }

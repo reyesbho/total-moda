@@ -14,6 +14,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
@@ -110,5 +111,15 @@ class StockControllerSecurityTest {
                         .contentType(MediaType.APPLICATION_JSON).content(MOVE_BODY))
                 .andExpect(status().is2xxSuccessful());
         verify(stockService).decrement(any(), any());
+    }
+
+    @Test
+    void cajero_canLookUpStockOfSeveralVariants() throws Exception {
+        given(stockService.listByVariantIds(any())).willReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/inventory/stocks/by-variants")
+                        .param("variantIds", UUID.randomUUID() + "," + UUID.randomUUID())
+                        .header("X-User-Id", UUID.randomUUID()).header("X-User-Role", "CAJERO"))
+                .andExpect(status().isOk());
     }
 }

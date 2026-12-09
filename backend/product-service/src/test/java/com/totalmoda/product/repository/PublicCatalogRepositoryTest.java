@@ -77,7 +77,7 @@ class PublicCatalogRepositoryTest {
         variant(camisa, "L", "Verde", false);
 
         algodon = product("Blusa 100% algodón", blusas, null, "150.00", true);
-        variant(algodon, "XL", "Negro", true);
+        variant(algodon, "XL", "Negro", true).setBarcode("7501234567890");
 
         Product oculto = product("Oculto", blusas, null, "9999.00", false);
         variant(oculto, "XXS", "Rosa", true);
@@ -159,6 +159,27 @@ class PublicCatalogRepositoryTest {
                 .containsExactly("Blusas", "Camisas");
     }
 
+    // ── Búsqueda del inventario (nombre, SKU o código de barras; incluye inactivos) ──
+
+    @Test
+    void inventorySearch_byProductName_includesInactive_orderedByNameAndSku() {
+        assertThat(variantRepository.searchForInventory("%blusa%", "blusa", PageRequest.of(0, 20)).getContent())
+                .extracting(v -> v.getProduct().getName() + "/" + v.getSize())
+                .containsExactly("Blusa 100% algodón/XL", "Blusa Floral/M", "Blusa Floral/S");
+        assertThat(variantRepository.searchForInventory("%oculto%", "oculto", PageRequest.of(0, 20)).getTotalElements())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void inventorySearch_bySkuFragment_andExactBarcode() {
+        assertThat(variantRepository.searchForInventory("%oxford-l%", "oxford-l", PageRequest.of(0, 20)).getContent())
+                .extracting(Variant::getSize).containsExactly("L");
+        assertThat(variantRepository.searchForInventory("%7501234567890%", "7501234567890", PageRequest.of(0, 20)).getContent())
+                .extracting(Variant::getColor).containsExactly("Negro");
+        // El código de barras es exacto: un fragmento no coincide por barcode
+        assertThat(variantRepository.searchForInventory("%75012%", "75012", PageRequest.of(0, 20)).getTotalElements()).isZero();
+    }
+
     // ── helpers ──────────────────────────────────────────────────────────────
 
     private Page<Product> search(String search, Integer categoryId, List<String> sizes, List<String> colors,
@@ -194,8 +215,8 @@ class PublicCatalogRepositoryTest {
                 .build());
     }
 
-    private void variant(Product product, String size, String color, boolean active) {
-        em.persist(Variant.builder()
+    private Variant variant(Product product, String size, String color, boolean active) {
+        return em.persist(Variant.builder()
                 .product(product)
                 .size(size)
                 .color(color)

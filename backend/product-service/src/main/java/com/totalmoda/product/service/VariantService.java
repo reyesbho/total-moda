@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -118,6 +119,17 @@ public class VariantService {
     public Page<VariantSearchResponse> searchByProductName(String productName, Pageable pageable) {
         return variantRepository
                 .searchActiveByProductName(productName.trim(), pageable)
+                .map(VariantSearchResponse::from);
+    }
+
+    /** Búsqueda por nombre de producto, SKU o código de barras (consulta de inventario). */
+    @Transactional(readOnly = true)
+    public Page<VariantSearchResponse> searchForInventory(String query, Pageable pageable) {
+        String term = query.trim();
+        String escaped = term.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return variantRepository
+                .searchForInventory("%" + escaped + "%", term, pageable)
                 .map(VariantSearchResponse::from);
     }
 

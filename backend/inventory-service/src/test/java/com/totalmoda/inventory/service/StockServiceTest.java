@@ -2,6 +2,7 @@ package com.totalmoda.inventory.service;
 
 import com.totalmoda.inventory.dto.request.StockDecrementRequest;
 import com.totalmoda.inventory.entity.Stock;
+import com.totalmoda.inventory.exception.BadRequestException;
 import com.totalmoda.inventory.exception.InsufficientStockException;
 import com.totalmoda.inventory.exception.ResourceNotFoundException;
 import com.totalmoda.inventory.repository.InventoryEntryRepository;
@@ -14,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -79,5 +81,15 @@ class StockServiceTest {
         item.setQuantity(qty);
         request.setItems(List.of(item));
         return request;
+    }
+
+    @Test
+    void listByVariantIds_rejectsEmptyOrTooManyIds() {
+        assertThatThrownBy(() -> stockService.listByVariantIds(List.of()))
+                .isInstanceOf(BadRequestException.class);
+        List<UUID> tooMany = IntStream.rangeClosed(0, 100)
+                .mapToObj(i -> UUID.randomUUID()).toList();
+        assertThatThrownBy(() -> stockService.listByVariantIds(tooMany))
+                .isInstanceOf(BadRequestException.class);
     }
 }

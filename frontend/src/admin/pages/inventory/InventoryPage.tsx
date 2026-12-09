@@ -1,6 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { SlidersHorizontal } from 'lucide-react'
+import { Search, SlidersHorizontal } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -22,7 +22,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { cn, formatDate } from '@/lib/utils'
-import { useStocks, useVariant, useAdjustStock } from '@/admin/hooks/useInventory'
+import { useStocks, useVariant, useAdjustStock, useInventorySearch } from '@/admin/hooks/useInventory'
 import type { StockItem } from '@/admin/actions/inventory/getStocks.action'
 import type { VariantDetail } from '@/admin/actions/inventory/getVariant.action'
 
@@ -150,12 +150,18 @@ function StockBadge({ quantity }: { quantity: number }) {
 
 interface StockRowProps {
   item: StockItem
+  /** Variante ya conocida (resultados de búsqueda): evita volver a consultarla */
+  preloadedVariant?: VariantDetail
   /** Ausente en modo consulta (cajero): no se muestra el botón de ajuste */
   onAdjust?: (item: StockItem, variant: VariantDetail) => void
 }
 
-function StockRow({ item, onAdjust }: StockRowProps) {
-  const { data: variant, isLoading } = useVariant(item.variantId)
+function StockRow({ item, preloadedVariant, onAdjust }: StockRowProps) {
+  const { data: fetchedVariant, isLoading: isFetching } = useVariant(item.variantId, {
+    enabled: !preloadedVariant,
+  })
+  const variant = preloadedVariant ?? fetchedVariant
+  const isLoading = !preloadedVariant && isFetching
 
   const skeletonCell = <Skeleton className="h-4 w-24" />
 
@@ -165,7 +171,14 @@ function StockRow({ item, onAdjust }: StockRowProps) {
         {isLoading ? skeletonCell : variant?.sku}
       </TableCell>
       <TableCell className="font-medium">
-        {isLoading ? skeletonCell : variant?.productName}
+        {isLoading ? skeletonCell : (
+          <>
+            {variant?.productName}
+            {variant && !variant.active && (
+              <span className="ml-2 text-xs font-normal text-muted-foreground">(inactiva)</span>
+            )}
+          </>
+        )}
       </TableCell>
       <TableCell>
         {isLoading ? skeletonCell : variant?.size}
@@ -180,7 +193,7 @@ function StockRow({ item, onAdjust }: StockRowProps) {
         </div>
       </TableCell>
       <TableCell>
-        {formatDate(item.updatedAt)}
+        {item.updatedAt ? formatDate(item.updatedAt) : <span className="text-muted-foreground">—</span>}
       </TableCell>
       {onAdjust && (
         <TableCell>
@@ -204,15 +217,72 @@ interface AdjustTarget {
   variant: VariantDetail
 }
 
+interface PaginationProps {
+  number: number
+  totalPages: number
+  onChange: (page: number) => void
+}
+
+function Pagination({ number, totalPages, onChange }: PaginationProps) {
+  if (totalPages <= 1) return null
+  return (
+    <div className="mt-4 flex items-center justify-center gap-3">
+      <Button variant="outline" size="sm" disabled={number === 0} onClick={() => onChange(number - 1)}>
+        Anterior
+      </Button>
+      <span className="text-sm text-muted-foreground">
+        Pagina {number + 1} de {totalPages}
+      </span>
+      <Button
+        variant="outline"
+        size="sm"
+        disabled={number >= totalPages - 1}
+        onClick={() => onChange(number + 1)}
+      >
+        Siguiente
+      </Button>
+    </div>
+  )
+}
+
 const PAGE_SIZE = 20
+const SEARCH_DEBOUNCE_MS = 400
 
 export default function InventoryPage() {
   const [page, setPage] = useState(0)
+  const [searchPage, setSearchPage] = useState(0)
+  const [search, setSearch] = useState('')
+  const [query, setQuery] = useState('')
   const [adjustTarget, setAdjustTarget] = useState<AdjustTarget | null>(null)
   // El cajero consulta el stock; solo ADMIN puede ajustarlo (el backend también lo exige)
   const canAdjust = useAuthStore((s) => s.user?.role === 'ADMIN')
 
-  const { data, isLoading } = useStocks({ page, size: PAGE_SIZE })
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setQuery(search.trim())
+      setSearchPage(0)
+    }, SEARCH_DEBOUNCE_MS)
+    return () => clearTimeout(timer)
+  }, [search])
+
+  const isSearching = query.length > 0
+  const listing = useStocks({ page, size: PAGE_SIZE })
+  const results = useInventorySearch(query, searchPage, PAGE_SIZE)
+
+  // Lector de código de barras: escribe el código y envía Enter; se busca sin esperar el debounce
+  function handleSearchKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (e.key === 'Enter') {
+      setQuery(search.trim())
+      setSearchPage(0)
+    }
+  }
+
+  const rows: { item: StockItem; variant?: VariantDetail }[] = isSearching
+    ? results.rows
+    : (listing.data?.content ?? []).map((item) => ({ item }))
+  const pageInfo = isSearching ? results.page : listing.data
+  const isLoading = isSearching ? results.isLoading : listing.isLoading
+  const total = pageInfo?.totalElements ?? 0
 
   function closeDialog() {
     setAdjustTarget(null)
@@ -227,14 +297,25 @@ export default function InventoryPage() {
         )}
       </div>
 
-      {data && (
-        <div className="mt-4 flex justify-end">
-          <span className="text-sm text-muted-foreground">
-            {data.totalElements}{' '}
-            {data.totalElements === 1 ? 'variante encontrada' : 'variantes encontradas'}
-          </span>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+        <div className="relative w-full sm:w-80">
+          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+          <Input
+            type="search"
+            placeholder="Producto, SKU o código de barras"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={handleSearchKeyDown}
+            className="pl-9"
+            aria-label="Buscar en inventario"
+          />
         </div>
-      )}
+        {pageInfo && (
+          <span className="text-sm text-muted-foreground" aria-live="polite">
+            {total} {total === 1 ? 'variante encontrada' : 'variantes encontradas'}
+          </span>
+        )}
+      </div>
 
       <div className="bg-white rounded-xl border border-gray-200 shadow-sm mt-6 overflow-hidden">
         {isLoading ? (
@@ -243,9 +324,13 @@ export default function InventoryPage() {
               <Skeleton key={i} className="h-10 w-full" />
             ))}
           </div>
-        ) : !data || data.content.length === 0 ? (
+        ) : isSearching && results.isError ? (
+          <div className="py-12 text-center text-destructive">
+            No se pudo completar la búsqueda. Intenta de nuevo.
+          </div>
+        ) : rows.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground">
-            No hay productos en inventario
+            {isSearching ? `No se encontraron variantes para “${query}”` : 'No hay productos en inventario'}
           </div>
         ) : (
           <Table>
@@ -261,13 +346,14 @@ export default function InventoryPage() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.content.map((item) => (
+              {rows.map(({ item, variant }) => (
                 <StockRow
                   key={item.id}
                   item={item}
+                  preloadedVariant={variant}
                   onAdjust={
                     canAdjust
-                      ? (stockItem, variant) => setAdjustTarget({ item: stockItem, variant })
+                      ? (stockItem, v) => setAdjustTarget({ item: stockItem, variant: v })
                       : undefined
                   }
                 />
@@ -277,28 +363,12 @@ export default function InventoryPage() {
         )}
       </div>
 
-      {data && data.totalPages > 1 && (
-        <div className="mt-4 flex items-center justify-center gap-3">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={data.number === 0}
-            onClick={() => setPage((p) => p - 1)}
-          >
-            Anterior
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Pagina {data.number + 1} de {data.totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={data.number >= data.totalPages - 1}
-            onClick={() => setPage((p) => p + 1)}
-          >
-            Siguiente
-          </Button>
-        </div>
+      {pageInfo && (
+        <Pagination
+          number={pageInfo.number}
+          totalPages={pageInfo.totalPages}
+          onChange={isSearching ? setSearchPage : setPage}
+        />
       )}
 
       {canAdjust && adjustTarget && (

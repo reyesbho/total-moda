@@ -7,6 +7,7 @@ import com.totalmoda.inventory.dto.response.StockResponse;
 import com.totalmoda.inventory.entity.InventoryEntry;
 import com.totalmoda.inventory.entity.MovementType;
 import com.totalmoda.inventory.entity.Stock;
+import com.totalmoda.inventory.exception.BadRequestException;
 import com.totalmoda.inventory.exception.InsufficientStockException;
 import com.totalmoda.inventory.exception.ResourceNotFoundException;
 import com.totalmoda.inventory.repository.InventoryEntryRepository;
@@ -35,6 +36,15 @@ public class StockService {
     @Transactional(readOnly = true)
     public Page<StockResponse> listAll(Pageable pageable) {
         return stockRepository.findAll(pageable).map(StockResponse::from);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StockResponse> listByVariantIds(List<UUID> variantIds) {
+        List<UUID> ids = variantIds.stream().distinct().toList();
+        if (ids.isEmpty() || ids.size() > AvailabilityService.MAX_VARIANTS_PER_REQUEST) {
+            throw new BadRequestException("Between 1 and " + AvailabilityService.MAX_VARIANTS_PER_REQUEST + " variantIds are required");
+        }
+        return stockRepository.findAllByVariantIdIn(ids).stream().map(StockResponse::from).toList();
     }
 
     public StockResponse getByVariantId(UUID variantId) {
