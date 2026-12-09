@@ -1,6 +1,7 @@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Label } from '@/components/ui/label'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { Brand, Category } from '@/interfaces'
 
 interface FilterSidebarProps {
@@ -11,6 +12,7 @@ interface FilterSidebarProps {
   onCategoryChange: (categoryId: number | undefined) => void
   onBrandChange: (brandId: number | undefined) => void
   onClear: () => void
+  className?: string
 }
 
 const FilterSidebar: React.FC<FilterSidebarProps> = ({
@@ -21,6 +23,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({
   onCategoryChange,
   onBrandChange,
   onClear,
+  className,
 }) => {
   const hasActiveFilter = selectedCategoryId != null || selectedBrandId != null
 
@@ -33,7 +36,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({
   }
 
   return (
-    <aside className="w-64 space-y-6" aria-label="Filtros de catálogo">
+    <aside className={cn('w-64 space-y-6', className)} aria-label="Filtros de catálogo">
       <div className="space-y-3">
         <p className="text-sm font-medium">Categoría</p>
         <RadioGroup
