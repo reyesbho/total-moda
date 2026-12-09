@@ -1,5 +1,6 @@
 package com.totalmoda.product.service;
 
+import com.totalmoda.product.config.EvictPublicCatalog;
 import com.totalmoda.product.dto.request.SubcategoryRequest;
 import com.totalmoda.product.dto.response.SubcategoryResponse;
 import com.totalmoda.product.entity.Subcategory;
@@ -39,6 +40,7 @@ public class SubcategoryService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public SubcategoryResponse create(SubcategoryRequest request) {
         var category = categoryService.findOrThrow(request.getCategoryId());
         if (subcategoryRepository.existsByNameIgnoreCaseAndCategoryId(request.getName(), request.getCategoryId())) {
@@ -54,6 +56,7 @@ public class SubcategoryService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public SubcategoryResponse update(Integer id, SubcategoryRequest request) {
         Subcategory subcategory = findOrThrow(id);
         var category = categoryService.findOrThrow(request.getCategoryId());
@@ -69,6 +72,7 @@ public class SubcategoryService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public void delete(Integer id) {
         findOrThrow(id);
         subcategoryRepository.deleteById(id);

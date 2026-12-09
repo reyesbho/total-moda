@@ -199,7 +199,7 @@ mvn test -Dgroups=integration    # Integration tests only
 
 ### Stale Catalog Cache
 - Caffeine TTL is 5 minutes; wait or restart product-service
-- Cache eviction is triggered by product update/deactivate calls through `@CacheEvict`
+- Every catalog write (products, variants, images, discounts, categories, subcategories, brands) is annotated with `@EvictPublicCatalog`, which clears all public catalog caches **after commit** (`TransactionAwareCacheManagerProxy` in `CacheConfig`). `EvictPublicCatalogTest` fails if a new `@Transactional` write method in those services forgets the annotation
 
 ### DB Lock Timeouts
 - `inventory.stocks` uses pessimistic locking; check for long-running transactions

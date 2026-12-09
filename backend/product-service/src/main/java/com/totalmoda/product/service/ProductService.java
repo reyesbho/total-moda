@@ -1,6 +1,6 @@
 package com.totalmoda.product.service;
 
-import com.totalmoda.product.config.CacheConfig;
+import com.totalmoda.product.config.EvictPublicCatalog;
 import com.totalmoda.product.dto.request.ProductRequest;
 import com.totalmoda.product.dto.response.ProductDetailResponse;
 import com.totalmoda.product.dto.response.ProductSummaryResponse;
@@ -8,7 +8,6 @@ import com.totalmoda.product.entity.Product;
 import com.totalmoda.product.exception.ResourceNotFoundException;
 import com.totalmoda.product.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -35,7 +34,7 @@ public class ProductService {
     }
 
     @Transactional
-    @CacheEvict(value = {CacheConfig.CATALOG_PRODUCTS, CacheConfig.CATALOG_FILTERS}, allEntries = true)
+    @EvictPublicCatalog
     public ProductDetailResponse create(ProductRequest request, UUID createdBy) {
         var subcategory = subcategoryService.findOrThrow(request.getSubcategoryId());
         var brand = request.getBrandId() != null ? brandService.findOrThrow(request.getBrandId()) : null;
@@ -56,7 +55,7 @@ public class ProductService {
     }
 
     @Transactional
-    @CacheEvict(value = {CacheConfig.CATALOG_PRODUCTS, CacheConfig.CATALOG_FILTERS}, allEntries = true)
+    @EvictPublicCatalog
     public ProductDetailResponse update(UUID id, ProductRequest request) {
         Product product = findOrThrow(id);
         var subcategory = subcategoryService.findOrThrow(request.getSubcategoryId());
@@ -71,7 +70,7 @@ public class ProductService {
     }
 
     @Transactional
-    @CacheEvict(value = {CacheConfig.CATALOG_PRODUCTS, CacheConfig.CATALOG_FILTERS}, allEntries = true)
+    @EvictPublicCatalog
     public void delete(UUID id) {
         findOrThrow(id);
         productRepository.deleteById(id);

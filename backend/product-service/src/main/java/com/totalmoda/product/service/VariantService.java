@@ -1,5 +1,6 @@
 package com.totalmoda.product.service;
 
+import com.totalmoda.product.config.EvictPublicCatalog;
 import com.totalmoda.product.dto.request.VariantRequest;
 import com.totalmoda.product.dto.response.BarcodeResponse;
 import com.totalmoda.product.dto.response.VariantDetailResponse;
@@ -62,6 +63,7 @@ public class VariantService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public VariantDetailResponse create(UUID productId, VariantRequest request) {
         var product = productService.findOrThrow(productId);
         if (variantRepository.existsBySku(request.getSku())) {
@@ -83,6 +85,7 @@ public class VariantService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public VariantDetailResponse update(UUID id, VariantRequest request) {
         Variant variant = findOrThrow(id);
         if (!variant.getSku().equals(request.getSku()) && variantRepository.existsBySku(request.getSku())) {
@@ -105,6 +108,7 @@ public class VariantService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public void delete(UUID id) {
         findOrThrow(id);
         variantRepository.deleteById(id);

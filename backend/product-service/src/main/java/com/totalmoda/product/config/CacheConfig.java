@@ -3,6 +3,7 @@ package com.totalmoda.product.config;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.caffeine.CaffeineCacheManager;
+import org.springframework.cache.transaction.TransactionAwareCacheManagerProxy;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -21,6 +22,8 @@ public class CacheConfig {
         manager.setCaffeine(Caffeine.newBuilder()
                 .expireAfterWrite(5, TimeUnit.MINUTES)
                 .maximumSize(500));
-        return manager;
+        // Las invalidaciones (@EvictPublicCatalog) se aplican después del commit: si se hicieran antes,
+        // una lectura concurrente podría volver a cachear los datos viejos hasta que expire el TTL.
+        return new TransactionAwareCacheManagerProxy(manager);
     }
 }
