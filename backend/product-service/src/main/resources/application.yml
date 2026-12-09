@@ -59,3 +59,9 @@ eureka:
 logging:
   level:
     com.totalmoda: INFO
+
+app:
+  store-name: ${STORE_NAME:TotalModa}
+  # URL pública del catálogo (p. ej. https://tienda.com), usada en los enlaces para compartir (/p/{id}).
+  # Vacía → redirección relativa (funciona cuando /p/ se sirve desde el mismo dominio del frontend).
+  public-site-url: ${PUBLIC_SITE_URL:}

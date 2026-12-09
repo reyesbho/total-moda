@@ -7,6 +7,7 @@ import FilterSidebar from '@/shop/components/FilterSidebar'
 import ProductsGrid from '@/shop/components/ProductsGrid'
 import { useProducts } from '@/shop/hooks/useProducts'
 import { useCatalogMeta } from '@/shop/hooks/useCatalogMeta'
+import PageMeta from '@/shop/components/PageMeta'
 
 function parseOptionalInt(value: string | null): number | undefined {
   if (!value) return undefined
@@ -83,8 +84,19 @@ const ProductsPage: React.FC = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
+  const selectedCategoryName = categories.data?.find((c) => c.id === categoryId)?.name
+  const pageTitle = search
+    ? `Resultados para "${search}"`
+    : selectedCategoryName ?? 'Catálogo'
+
   return (
     <>
+      <PageMeta
+        title={pageTitle}
+        description={`${selectedCategoryName ?? 'Ropa y accesorios'} en TotalModa: precios, tallas y disponibilidad en tienda.`}
+        noIndex={Boolean(search)}
+      />
+
       {/* Jumbotron */}
       <div className="py-8 bg-muted/30 px-4">
         <h1 className="text-2xl font-light text-center">Catálogo</h1>

@@ -89,6 +89,8 @@ services:
       DB_PASSWORD: ${DB_PASSWORD:-postgres}
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
+      STORE_NAME: ${STORE_NAME:-TotalModa}
+      PUBLIC_SITE_URL: ${PUBLIC_SITE_URL:-}
     depends_on:
       postgres:
         condition: service_healthy
@@ -210,6 +212,21 @@ services:
         condition: service_healthy
       eureka-server:
         condition: service_healthy
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        VITE_STORE_WHATSAPP: ${STORE_WHATSAPP:-}
+        VITE_STORE_ADDRESS: ${STORE_ADDRESS:-}
+        VITE_STORE_HOURS: ${STORE_HOURS:-}
+        VITE_STORE_MAPS_URL: ${STORE_MAPS_URL:-}
+    container_name: totalmoda-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      gateway-service:
+        condition: service_started
 
 volumes:
   postgres_data:

@@ -1,4 +1,4 @@
-import { createHashRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import { AdminRoute } from '@/components/custom/AdminRoute'
 import { NotAuthenticatedRoute } from '@/components/custom/NotAuthenticatedRoute'
@@ -27,7 +27,7 @@ const ReportsPage = lazy(() => import('@/admin/pages/reports/ReportsPage'))
 const CustomersListPage = lazy(() => import('@/admin/pages/customers/CustomersListPage'))
 const CustomerDetailPage = lazy(() => import('@/admin/pages/customers/CustomerDetailPage'))
 
-export const router = createHashRouter([
+export const router = createBrowserRouter([
   {
     path: '/',
     element: (

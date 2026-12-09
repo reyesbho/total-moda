@@ -58,6 +58,7 @@ Authorization: Bearer <token>
 - `GET /api/v1/public/products`
 - `GET /api/v1/public/products/{id}`
 - `GET /api/v1/public/availability` (inventory-service)
+- `GET /api/v1/public/share/products/{id}` (HTML para vistas previas)
 - `GET /api/v1/public/categories`
 - `GET /api/v1/public/brands`
 - `GET /api/v1/images`
@@ -459,6 +460,24 @@ Obtiene el detalle completo de un producto.
 ```
 
 `variants[].finalPrice` es `effectivePrice` (que ya considera `priceOverride`) con el descuento vigente aplicado.
+
+---
+
+## Módulo: Enlaces para compartir (product-service)
+
+### GET /api/v1/public/share/products/{id}
+
+Devuelve **HTML** (no JSON) con meta tags Open Graph/Twitter del producto (nombre, foto principal, precio con descuento) y una redirección inmediata a `{PUBLIC_SITE_URL}/products/{id}`. Sirve para que WhatsApp, Facebook, etc. muestren la vista previa del producto, ya que no ejecutan JavaScript.  
+**Autenticación requerida:** No · `Cache-Control: public, max-age=300`
+
+El frontend lo expone como **`/p/{id}`** (nginx en producción, proxy de Vite en desarrollo); es el enlace que usan los botones "Compartir" y "Preguntar por WhatsApp".
+
+| Config (product-service) | Env | Default |
+|---|---|---|
+| `app.store-name` | `STORE_NAME` | `TotalModa` |
+| `app.public-site-url` | `PUBLIC_SITE_URL` | vacío → redirección relativa y sin `og:url` |
+
+**Errores:** producto inexistente o inactivo → `404` con HTML que redirige a `/products` (`noindex`).
 
 ---
 

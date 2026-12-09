@@ -11,10 +11,11 @@ npm run lint       # ESLint (flat config)
 npm run preview    # Preview production build
 ```
 
-Before running the project, copy `.env.template` → `.env`:
-```bash
-VITE_API_URL=http://localhost:8080/api/v1
-```
+Before running the project, copy `.env.example` → `.env` (see the file for the `VITE_STORE_*` store info vars).
+Leave `VITE_API_URL` empty in development: Vite proxies `/api` and `/p/` to the gateway at `localhost:8080`.
+
+Production: `Dockerfile` + `nginx.conf` (served as `frontend` in `backend/docker-compose.yml` on port 3000).
+nginx serves the SPA with an `index.html` fallback (required by `createBrowserRouter`) and proxies `/api/` and `/p/{id}` to the gateway.
 
 No test runner is configured.
 
@@ -26,13 +27,13 @@ No test runner is configured.
 
 ```
 QueryClientProvider (staleTime 5 min, retry 1)
-  └── RouterProvider (hash-based router)
+  └── RouterProvider (createBrowserRouter)
         └── Toaster (sonner, top-right)
 ```
 
 ### Routing (`src/router/`)
 
-`createHashRouter` — all routes under `#/`:
+`createBrowserRouter` — clean URLs (`/products/123`). The server must fall back to `index.html` for unknown paths (see `nginx.conf`):
 
 | Prefix | Layout | Guard |
 |--------|--------|-------|

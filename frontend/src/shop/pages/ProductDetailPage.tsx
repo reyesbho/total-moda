@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { MessageCircle, Package } from 'lucide-react'
+import { MessageCircle, Package, Share2 } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -9,6 +10,8 @@ import { useProductDetail } from '@/shop/hooks/useProductDetail'
 import { useProducts } from '@/shop/hooks/useProducts'
 import { useVariantAvailability } from '@/shop/hooks/useVariantAvailability'
 import { whatsappLink } from '@/config/store'
+import PageMeta from '@/shop/components/PageMeta'
+import { productShareUrl } from '@/shop/lib/share'
 import { cn } from '@/lib/utils'
 import PriceTag, { DiscountBadge } from '@/shop/components/PriceTag'
 import type { ProductImage, ProductVariant, VariantAvailability } from '@/interfaces'
@@ -221,6 +224,25 @@ function AvailabilityStatus({ info }: { info: VariantAvailability | undefined })
   )
 }
 
+// ─── Share ──────────────────────────────────────────────────────────────────
+
+async function shareProduct(name: string, url: string) {
+  if (navigator.share) {
+    try {
+      await navigator.share({ title: name, url })
+    } catch {
+      // El usuario canceló el diálogo de compartir: no es un error
+    }
+    return
+  }
+  try {
+    await navigator.clipboard.writeText(url)
+    toast.success('Enlace copiado')
+  } catch {
+    toast.error('No se pudo copiar el enlace')
+  }
+}
+
 // ─── Page ───────────────────────────────────────────────────────────────────
 
 const ProductDetailPage: React.FC = () => {
@@ -266,14 +288,23 @@ const ProductDetailPage: React.FC = () => {
   const displayPrice = resolvedVariant?.effectivePrice ?? product.basePrice
   const displayFinalPrice = resolvedVariant?.finalPrice ?? product.finalPrice
 
+  const shareUrl = productShareUrl(product.id)
   const whatsappHref = whatsappLink(
     `Hola, me interesa "${product.name}"` +
       (resolvedVariant ? ` en talla ${resolvedVariant.size}, color ${resolvedVariant.color}` : '') +
-      `. ¿Lo tienen disponible? ${window.location.href}`
+      `. ¿Lo tienen disponible? ${shareUrl}`
   )
 
   return (
     <>
+      <PageMeta
+        title={product.name}
+        description={
+          product.description?.slice(0, 155) ??
+          `${product.name} — ${product.subcategoryName} en TotalModa. Consulta tallas y disponibilidad en tienda.`
+        }
+      />
+
       <div className="container mx-auto px-4 lg:px-8 py-8">
         {/* Breadcrumb */}
         <nav className="text-sm text-muted-foreground mb-8" aria-label="Breadcrumb">
@@ -327,14 +358,25 @@ const ProductDetailPage: React.FC = () => {
             <div className="mt-6 space-y-4">
               <AvailabilityStatus info={resolvedVariant ? availability.get(resolvedVariant.id) : undefined} />
 
-              {whatsappHref && (
-                <Button asChild size="lg" className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white">
-                  <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
-                    <MessageCircle className="h-5 w-5" />
-                    Preguntar por WhatsApp
-                  </a>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                {whatsappHref && (
+                  <Button asChild size="lg" className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white">
+                    <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
+                      <MessageCircle className="h-5 w-5" />
+                      Preguntar por WhatsApp
+                    </a>
+                  </Button>
+                )}
+                <Button
+                  variant="outline"
+                  size="lg"
+                  className="w-full sm:w-auto"
+                  onClick={() => shareProduct(product.name, shareUrl)}
+                >
+                  <Share2 className="h-5 w-5" />
+                  Compartir
                 </Button>
-              )}
+              </div>
 
               <p className="text-xs text-muted-foreground">
                 Venta solo en tienda física.
