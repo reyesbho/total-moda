@@ -39,7 +39,7 @@ QueryClientProvider (staleTime 5 min, retry 1)
 |--------|--------|-------|
 | `/` | `ShopLayout` | Public |
 | `/auth` | `AuthLayout` | `NotAuthenticatedRoute` — redirects to `/admin` if already logged in |
-| `/admin` | `AdminLayout` | `AdminRoute` — redirects to `/auth/login` if not authenticated |
+| `/admin` | `AdminLayout` | `AdminRoute` — redirects to `/auth/login` if not authenticated (remembers the page in `state.from`; login returns there). Admin-only children are grouped under `RequireRole roles={['ADMIN']}` |
 | `*` | — | Redirects to `/` |
 
 Auth and Admin layouts are lazy-loaded (`React.lazy`).
@@ -85,14 +85,14 @@ logout(): Promise<void>
 checkAuth(): Promise<void>  // polls GET /api/v1/auth/me every 90s
 ```
 
-The Axios interceptor in `src/api/totalModa.api.ts` reads `token` from `localStorage` and injects `Authorization: Bearer` on every request automatically.
+The Axios interceptor in `src/api/totalModa.api.ts` reads `token` from `localStorage` and injects `Authorization: Bearer` on every request automatically. A response interceptor treats any 401 on a request that carried a token as an expired/revoked session: the auth store (registered via `onUnauthorized`) clears the session and shows a toast, and `AdminRoute` redirects to login.
 
 ### Roles
 
 | Role | Access |
 |------|--------|
 | `ADMIN` | Full access to all admin pages |
-| `CAJERO` | Dashboard, POS (new sale), own sales history, inventory (read-only) |
+| `CAJERO` | Dashboard, POS (new sale), own sales history, sale detail, customers (credit). Everything else is wrapped in `RequireRole` in `src/router/index.tsx` (keep it in sync with `AdminSidebar`) |
 
 ### Key shared utilities (`src/lib/utils.ts`)
 
