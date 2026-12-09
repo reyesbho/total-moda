@@ -110,6 +110,15 @@ export interface Subcategory {
   createdAt: string
 }
 
+/** Opciones de filtros del catálogo público */
+export interface CatalogFilters {
+  sizes: string[]
+  colors: string[]
+  minPrice: number | null
+  maxPrice: number | null
+  subcategories: { id: number; name: string; categoryId: number }[]
+}
+
 export interface Brand {
   id: number
   name: string

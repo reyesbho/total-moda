@@ -42,4 +42,10 @@ public interface VariantRepository extends JpaRepository<Variant, UUID> {
               AND LOWER(p.name) LIKE LOWER(CONCAT('%', :productName, '%'))
             """)
     Page<Variant> searchActiveByProductName(@Param("productName") String productName, Pageable pageable);
+
+    @Query("SELECT DISTINCT v.size FROM Variant v WHERE v.active = true AND v.product.active = true")
+    List<String> findDistinctPublicSizes();
+
+    @Query("SELECT DISTINCT v.color FROM Variant v WHERE v.active = true AND v.product.active = true ORDER BY v.color")
+    List<String> findDistinctPublicColors();
 }

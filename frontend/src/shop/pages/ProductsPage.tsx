@@ -1,111 +1,124 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { SlidersHorizontal, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Select, SelectItem } from '@/components/ui/select'
 import { Sheet } from '@/components/ui/sheet'
 import FilterSidebar from '@/shop/components/FilterSidebar'
 import ProductsGrid from '@/shop/components/ProductsGrid'
+import PageMeta from '@/shop/components/PageMeta'
 import { useProducts } from '@/shop/hooks/useProducts'
 import { useCatalogMeta } from '@/shop/hooks/useCatalogMeta'
-import PageMeta from '@/shop/components/PageMeta'
+import {
+  SORT_OPTIONS,
+  clearFilters,
+  countActiveFilters,
+  readFilters,
+  writeFilters,
+  type CatalogFilterValues,
+} from '@/shop/lib/catalogFilters'
 
-function parseOptionalInt(value: string | null): number | undefined {
-  if (!value) return undefined
-  const n = parseInt(value, 10)
-  return isNaN(n) ? undefined : n
-}
+const PAGE_SIZE = 20
 
 const ProductsPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const [filtersOpen, setFiltersOpen] = useState(false)
 
-  const page = parseOptionalInt(searchParams.get('page')) ?? 0
-  const categoryId = parseOptionalInt(searchParams.get('categoryId'))
-  const brandId = parseOptionalInt(searchParams.get('brandId'))
+  const page = Math.max(0, Number(searchParams.get('page')) || 0)
   const search = searchParams.get('search') ?? undefined
+  const sortParam = searchParams.get('sort') ?? ''
+  const sort = SORT_OPTIONS.some((o) => o.value === sortParam) ? sortParam : ''
+  const filters = useMemo(() => readFilters(searchParams), [searchParams])
 
-  const { data, isLoading, error } = useProducts({ page, size: 20, categoryId, brandId, search })
-  const { categories, brands } = useCatalogMeta()
+  const { data, isLoading, isFetching, error } = useProducts({
+    page,
+    size: PAGE_SIZE,
+    search,
+    sort: sort || undefined,
+    ...filters,
+  })
+  const { categories, brands, filters: filterOptions } = useCatalogMeta()
 
-  const updateParam = useCallback(
-    (updates: Record<string, string | undefined>) => {
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev)
-        for (const [key, value] of Object.entries(updates)) {
-          if (value != null) {
-            next.set(key, value)
-          } else {
-            next.delete(key)
-          }
-        }
-        return next
-      })
+  // setSearchParams((prev) => …) recibe los params del último render: dos cambios en el mismo tick
+  // (p. ej. aplicar precio y cambiar el orden) se pisarían. Se acumulan aquí hasta que la URL se actualiza.
+  const pendingParams = useRef<URLSearchParams | null>(null)
+  useEffect(() => {
+    pendingParams.current = null
+  }, [searchParams])
+
+  const updateParams = useCallback(
+    (update: (current: URLSearchParams) => URLSearchParams) => {
+      const next = update(new URLSearchParams(pendingParams.current ?? searchParams))
+      pendingParams.current = next
+      setSearchParams(next)
     },
-    [setSearchParams]
+    [searchParams, setSearchParams]
   )
 
-  const handleCategoryChange = (id: number | undefined) => {
-    updateParam({ categoryId: id != null ? String(id) : undefined, page: undefined })
-  }
+  const handleFiltersChange = useCallback(
+    (updates: Partial<CatalogFilterValues>) => updateParams((current) => writeFilters(current, updates)),
+    [updateParams]
+  )
 
-  const handleBrandChange = (id: number | undefined) => {
-    updateParam({ brandId: id != null ? String(id) : undefined, page: undefined })
-  }
+  const handleClear = useCallback(() => updateParams(clearFilters), [updateParams])
 
-  const handleClear = () => {
-    setSearchParams((prev) => {
-      const next = new URLSearchParams(prev)
-      next.delete('categoryId')
-      next.delete('brandId')
-      next.delete('page')
-      return next
+  const handleClearSearch = () =>
+    updateParams((current) => {
+      current.delete('search')
+      current.delete('page')
+      return current
     })
-  }
 
-  const handleClearSearch = () => {
-    updateParam({ search: undefined, page: undefined })
-  }
-
-  const activeFilterCount = (categoryId != null ? 1 : 0) + (brandId != null ? 1 : 0)
-  const total = data?.totalElements ?? 0
-
-  const filterSidebarProps = {
-    categories: categories.data ?? [],
-    brands: brands.data ?? [],
-    selectedCategoryId: categoryId,
-    selectedBrandId: brandId,
-    onCategoryChange: handleCategoryChange,
-    onBrandChange: handleBrandChange,
-    onClear: handleClear,
-  }
+  const handleSortChange = (value: string) =>
+    updateParams((current) => {
+      if (value) current.set('sort', value)
+      else current.delete('sort')
+      current.delete('page')
+      return current
+    })
 
   const handlePageChange = (newPage: number) => {
-    updateParam({ page: String(newPage) })
+    updateParams((current) => {
+      current.set('page', String(newPage))
+      return current
+    })
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const selectedCategoryName = categories.data?.find((c) => c.id === categoryId)?.name
-  const pageTitle = search
-    ? `Resultados para "${search}"`
-    : selectedCategoryName ?? 'Catálogo'
+  const activeFilterCount = countActiveFilters(filters)
+  const total = data?.totalElements ?? 0
+
+  const sidebarProps = {
+    categories: categories.data ?? [],
+    brands: brands.data ?? [],
+    options: filterOptions.data,
+    values: filters,
+    onChange: handleFiltersChange,
+    onClear: handleClear,
+  }
+
+  const selectedCategoryName = categories.data?.find((c) => c.id === filters.categoryId)?.name
+  const selectedSubcategoryName = filterOptions.data?.subcategories.find((s) => s.id === filters.subcategoryId)?.name
+  const heading = selectedSubcategoryName ?? selectedCategoryName ?? 'Catálogo'
+  const pageTitle = search ? `Resultados para "${search}"` : heading
 
   return (
     <>
       <PageMeta
         title={pageTitle}
-        description={`${selectedCategoryName ?? 'Ropa y accesorios'} en TotalModa: precios, tallas y disponibilidad en tienda.`}
+        description={`${heading === 'Catálogo' ? 'Ropa y accesorios' : heading} en TotalModa: precios, tallas y disponibilidad en tienda.`}
         noIndex={Boolean(search)}
       />
 
       {/* Jumbotron */}
       <div className="py-8 bg-muted/30 px-4">
-        <h1 className="text-2xl font-light text-center">Catálogo</h1>
+        <h1 className="text-2xl font-light text-center">{heading}</h1>
       </div>
 
       <div className="container mx-auto px-4 lg:px-8 py-8 flex gap-8">
-        {/* Sidebar — oculto en mobile */}
+        {/* Sidebar — escritorio */}
         <div className="hidden lg:block">
-          <FilterSidebar {...filterSidebarProps} />
+          <FilterSidebar {...sidebarProps} />
         </div>
 
         {/* Filtros — panel lateral en mobile */}
@@ -116,7 +129,7 @@ const ProductsPage: React.FC = () => {
           side="left"
           closeOnMediaQuery="(min-width: 1024px)"
         >
-          <FilterSidebar {...filterSidebarProps} className="w-full" />
+          <FilterSidebar {...sidebarProps} className="w-full" />
           <Button className="w-full mt-6" onClick={() => setFiltersOpen(false)}>
             Ver {total} producto{total !== 1 ? 's' : ''}
           </Button>
@@ -129,10 +142,11 @@ const ProductsPage: React.FC = () => {
               Error al cargar productos: {(error as Error).message}
             </p>
           )}
+
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
             <div className="flex flex-wrap items-center gap-2">
               {!isLoading && (
-                <p className="text-sm text-muted-foreground">
+                <p className="text-sm text-muted-foreground" aria-live="polite">
                   {total} producto{total !== 1 ? 's' : ''} encontrado{total !== 1 ? 's' : ''}
                 </p>
               )}
@@ -151,30 +165,43 @@ const ProductsPage: React.FC = () => {
               )}
             </div>
 
-            <Button
-              variant="outline"
-              size="sm"
-              className="lg:hidden"
-              onClick={() => setFiltersOpen(true)}
-            >
-              <SlidersHorizontal className="h-4 w-4" />
-              Filtros
-              {activeFilterCount > 0 && (
-                <span className="ml-1 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
-                  {activeFilterCount}
-                </span>
-              )}
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" className="lg:hidden" onClick={() => setFiltersOpen(true)}>
+                <SlidersHorizontal className="h-4 w-4" />
+                Filtros
+                {activeFilterCount > 0 && (
+                  <span className="ml-1 rounded-full bg-primary px-1.5 text-[10px] font-semibold text-primary-foreground">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </Button>
+
+              <Select
+                value={sort}
+                onChange={(e) => handleSortChange(e.target.value)}
+                aria-label="Ordenar productos"
+                className="h-8 w-auto"
+              >
+                {SORT_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </Select>
+            </div>
           </div>
-          <ProductsGrid
-            products={data?.content ?? []}
-            totalElements={data?.totalElements ?? 0}
-            currentPage={page}
-            totalPages={data?.totalPages ?? 0}
-            isLoading={isLoading}
-            showPagination
-            onPageChange={handlePageChange}
-          />
+
+          <div className={isFetching && !isLoading ? 'opacity-60 transition-opacity' : 'transition-opacity'}>
+            <ProductsGrid
+              products={data?.content ?? []}
+              totalElements={total}
+              currentPage={page}
+              totalPages={data?.totalPages ?? 0}
+              isLoading={isLoading}
+              showPagination
+              onPageChange={handlePageChange}
+            />
+          </div>
         </div>
       </div>
     </>

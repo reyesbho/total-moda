@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import { getCategoriesAction, getBrandsAction } from '@/shop/actions/getCatalogMeta.action'
+import { getCategoriesAction, getBrandsAction, getCatalogFiltersAction } from '@/shop/actions/getCatalogMeta.action'
 
 const CATALOG_STALE_TIME = 1000 * 60 * 30 // 30 min — datos casi estáticos
 
@@ -19,8 +19,17 @@ export function useBrands() {
   })
 }
 
+export function useCatalogFilters() {
+  return useQuery({
+    queryKey: ['catalog-filters'],
+    queryFn: getCatalogFiltersAction,
+    staleTime: 1000 * 60 * 10,
+  })
+}
+
 export function useCatalogMeta() {
   const categories = useCategories()
   const brands = useBrands()
-  return { categories, brands }
+  const filters = useCatalogFilters()
+  return { categories, brands, filters }
 }

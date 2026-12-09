@@ -35,7 +35,7 @@ public class ProductService {
     }
 
     @Transactional
-    @CacheEvict(value = CacheConfig.CATALOG_PRODUCTS, allEntries = true)
+    @CacheEvict(value = {CacheConfig.CATALOG_PRODUCTS, CacheConfig.CATALOG_FILTERS}, allEntries = true)
     public ProductDetailResponse create(ProductRequest request, UUID createdBy) {
         var subcategory = subcategoryService.findOrThrow(request.getSubcategoryId());
         var brand = request.getBrandId() != null ? brandService.findOrThrow(request.getBrandId()) : null;
@@ -56,7 +56,7 @@ public class ProductService {
     }
 
     @Transactional
-    @CacheEvict(value = CacheConfig.CATALOG_PRODUCTS, allEntries = true)
+    @CacheEvict(value = {CacheConfig.CATALOG_PRODUCTS, CacheConfig.CATALOG_FILTERS}, allEntries = true)
     public ProductDetailResponse update(UUID id, ProductRequest request) {
         Product product = findOrThrow(id);
         var subcategory = subcategoryService.findOrThrow(request.getSubcategoryId());
@@ -71,7 +71,7 @@ public class ProductService {
     }
 
     @Transactional
-    @CacheEvict(value = CacheConfig.CATALOG_PRODUCTS, allEntries = true)
+    @CacheEvict(value = {CacheConfig.CATALOG_PRODUCTS, CacheConfig.CATALOG_FILTERS}, allEntries = true)
     public void delete(UUID id) {
         findOrThrow(id);
         productRepository.deleteById(id);

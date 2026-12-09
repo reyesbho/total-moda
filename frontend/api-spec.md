@@ -56,6 +56,7 @@ Authorization: Bearer <token>
 - `POST /api/v1/auth/login`
 - `GET /api/v1/auth/validate`
 - `GET /api/v1/public/products`
+- `GET /api/v1/public/products/filters`
 - `GET /api/v1/public/products/{id}`
 - `GET /api/v1/public/availability` (inventory-service)
 - `GET /api/v1/public/share/products/{id}` (HTML para vistas previas)
@@ -359,10 +360,13 @@ Busca y lista productos del catálogo con filtros opcionales.
 | `subcategoryId` | integer | Filtrar por subcategoría |
 | `categoryId` | integer | Filtrar por categoría |
 | `brandId` | integer | Filtrar por marca |
-| `search` | string | Búsqueda por nombre |
+| `search` | string | Búsqueda en nombre, marca y subcategoría (`%` y `_` se tratan como texto) |
+| `sizes` | string | Tallas separadas por coma (`S,M`) |
+| `colors` | string | Colores separados por coma (`Rojo,Azul`). Con `sizes`, deben coincidir en la **misma variante activa** |
+| `minPrice` / `maxPrice` | number | Rango sobre el precio base (sin descuento) |
 | `page` | integer | Número de página (base 0) |
-| `size` | integer | Cantidad por página (default 20) |
-| `sort` | string | Orden (default `createdAt,desc` — más recientes primero) |
+| `size` | integer | Cantidad por página (default 20, máx. 60) |
+| `sort` | string | `createdAt`, `basePrice` o `name` + `,asc`/`,desc`. Otros campos se ignoran. Default `createdAt,desc` |
 
 **Response `200 OK`:**
 
@@ -407,6 +411,24 @@ Busca y lista productos del catálogo con filtros opcionales.
 | `discount` | object \| null | Descuento vigente de mayor prioridad (producto > subcategoría > categoría > global): `name`, `type` (`PERCENTAGE`/`FIXED`), `value` |
 
 > En `GET /api/v1/products` (admin) estos campos siempre vienen sin descuento (`finalPrice = basePrice`, `discount = null`).
+
+---
+
+### GET /api/v1/public/products/filters
+
+Opciones para armar los filtros del catálogo; solo considera productos y variantes activos. Cacheado (se invalida al modificar productos).
+
+```json
+{
+  "sizes": ["XS", "S", "M", "L", "XL", "28", "30"],
+  "colors": ["Azul", "Negro", "Rojo"],
+  "minPrice": 149.90,
+  "maxPrice": 1299.00,
+  "subcategories": [{ "id": 1, "name": "Blusas", "categoryId": 1 }]
+}
+```
+
+Tallas en orden natural (letras XXS→4XL, luego numéricas, luego el resto). `subcategories` solo incluye las activas con al menos un producto activo.
 
 ---
 

@@ -21,7 +21,7 @@ public class PublicMetaController {
 
     @GetMapping("/categories")
     public List<CategoryResponse> listCategories() {
-        return categoryService.listAll();
+        return categoryService.listActive();
     }
 
     @GetMapping("/brands")

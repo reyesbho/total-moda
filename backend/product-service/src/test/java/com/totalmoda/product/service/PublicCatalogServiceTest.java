@@ -1,5 +1,6 @@
 package com.totalmoda.product.service;
 
+import com.totalmoda.product.dto.request.PublicProductFilter;
 import com.totalmoda.product.dto.response.ProductDetailResponse;
 import com.totalmoda.product.dto.response.ProductSummaryResponse;
 import com.totalmoda.product.entity.Category;
@@ -10,6 +11,8 @@ import com.totalmoda.product.entity.Subcategory;
 import com.totalmoda.product.entity.Variant;
 import com.totalmoda.product.exception.ResourceNotFoundException;
 import com.totalmoda.product.repository.ProductRepository;
+import com.totalmoda.product.repository.SubcategoryRepository;
+import com.totalmoda.product.repository.VariantRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -30,6 +33,9 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.times;
@@ -40,6 +46,8 @@ class PublicCatalogServiceTest {
 
     @Mock private ProductRepository productRepository;
     @Mock private DiscountResolutionService discountResolutionService;
+    @Mock private VariantRepository variantRepository;
+    @Mock private SubcategoryRepository subcategoryRepository;
 
     @InjectMocks
     private PublicCatalogService publicCatalogService;
@@ -75,13 +83,14 @@ class PublicCatalogServiceTest {
             Product other = Product.builder().id(UUID.randomUUID()).name("Otra").basePrice(new BigDecimal("100.00"))
                     .subcategory(subcategory).active(true).createdBy(UUID.randomUUID()).build();
             Pageable pageable = PageRequest.of(0, 20);
-            given(productRepository.findPublicProducts(isNull(), isNull(), isNull(), isNull(), any()))
+            given(productRepository.findPublicProducts(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                    anyBoolean(), anyBoolean(), anyCollection(), anyBoolean(), anyCollection(), any()))
                     .willReturn(new PageImpl<>(List.of(product, other), pageable, 2));
             Discount categorySale = percentage("Temporada", "25");
             categorySale.setCategory(category);
             given(discountResolutionService.findActiveDiscounts()).willReturn(List.of(categorySale));
 
-            Page<ProductSummaryResponse> page = publicCatalogService.search(null, null, null, null, pageable);
+            Page<ProductSummaryResponse> page = publicCatalogService.search(PublicProductFilter.empty(), pageable);
 
             ProductSummaryResponse first = page.getContent().get(0);
             assertThat(first.basePrice()).isEqualByComparingTo("400.00");
@@ -93,13 +102,29 @@ class PublicCatalogServiceTest {
         }
 
         @Test
+        void escapesLikeWildcards_andPassesVariantFlags() {
+            Pageable pageable = PageRequest.of(0, 20);
+            given(discountResolutionService.findActiveDiscounts()).willReturn(List.of());
+            given(productRepository.findPublicProducts(any(), any(), any(), any(), any(), any(),
+                    anyBoolean(), anyBoolean(), anyCollection(), anyBoolean(), anyCollection(), any()))
+                    .willReturn(Page.empty());
+
+            publicCatalogService.search(new PublicProductFilter(null, null, null, " 50%_Off ",
+                    List.of("M"), null, null, null), pageable);
+
+            verify(productRepository).findPublicProducts(isNull(), isNull(), isNull(), eq("%50\\%\\_off%"),
+                    isNull(), isNull(), eq(true), eq(true), eq(List.of("M")), eq(false), eq(List.of("")), eq(pageable));
+        }
+
+        @Test
         void withoutDiscount_finalPriceEqualsBasePrice() {
             Pageable pageable = PageRequest.of(0, 20);
-            given(productRepository.findPublicProducts(isNull(), isNull(), isNull(), isNull(), any()))
+            given(productRepository.findPublicProducts(isNull(), isNull(), isNull(), isNull(), isNull(), isNull(),
+                    anyBoolean(), anyBoolean(), anyCollection(), anyBoolean(), anyCollection(), any()))
                     .willReturn(new PageImpl<>(List.of(product), pageable, 1));
             given(discountResolutionService.findActiveDiscounts()).willReturn(List.of());
 
-            ProductSummaryResponse result = publicCatalogService.search(null, null, null, null, pageable)
+            ProductSummaryResponse result = publicCatalogService.search(PublicProductFilter.empty(), pageable)
                     .getContent().get(0);
 
             assertThat(result.finalPrice()).isEqualByComparingTo(result.basePrice());

@@ -13,10 +13,11 @@ public class CacheConfig {
 
     public static final String CATALOG_PRODUCTS = "catalog-products";
     public static final String CATALOG_CATEGORIES = "catalog-categories";
+    public static final String CATALOG_FILTERS = "catalog-filters";
 
     @Bean
     public CacheManager cacheManager() {
-        CaffeineCacheManager manager = new CaffeineCacheManager(CATALOG_PRODUCTS, CATALOG_CATEGORIES);
+        CaffeineCacheManager manager = new CaffeineCacheManager(CATALOG_PRODUCTS, CATALOG_CATEGORIES, CATALOG_FILTERS);
         manager.setCaffeine(Caffeine.newBuilder()
                 .expireAfterWrite(5, TimeUnit.MINUTES)
                 .maximumSize(500));
