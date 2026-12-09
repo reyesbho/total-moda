@@ -27,6 +27,9 @@ public class SecurityConfig {
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
+                        // Cargos y reversas de crédito solo los origina sales-service (venta a crédito / devolución)
+                        .requestMatchers("/api/v1/customers/*/credit-charges", "/api/v1/customers/*/credit-reversals")
+                        .access(InternalCallAuthorization.authenticatedInternalCall())
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(gatewayHeaderAuthFilter, UsernamePasswordAuthenticationFilter.class)

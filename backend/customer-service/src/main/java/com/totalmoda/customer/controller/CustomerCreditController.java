@@ -26,9 +26,9 @@ public class CustomerCreditController {
 
     private final CustomerCreditService creditService;
 
-    // Invocado internamente por sales-service (Feign) dentro de la saga de
-    // SaleService.complete(). También expuesto vía gateway para permitir que
-    // ADMIN/CAJERO carguen ventas a crédito manualmente si hiciera falta.
+    // Solo interno: lo invoca sales-service (Feign) dentro de la saga de SaleService.complete().
+    // Bloqueado en el gateway y exige X-Internal-Call (ver SecurityConfig) para que no se pueda
+    // generar deuda sin una venta. Correcciones manuales: /adjustments (solo ADMIN, queda en el ledger).
     @PostMapping("/credit-charges")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'CAJERO')")
@@ -40,9 +40,8 @@ public class CustomerCreditController {
         return creditService.charge(id, request, userId);
     }
 
-    // Invocado internamente por sales-service (Feign) dentro de la saga de
-    // SaleService.returnSale(). También expuesto vía gateway por el mismo
-    // motivo que /credit-charges.
+    // Solo interno: lo invoca sales-service (Feign) dentro de la saga de SaleService.returnSale().
+    // Mismas restricciones que /credit-charges.
     @PostMapping("/credit-reversals")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAnyRole('ADMIN', 'CAJERO')")

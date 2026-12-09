@@ -64,6 +64,7 @@ Each service owns its schema. Cross-service references use UUIDs without FK cons
 - `sales-service` → `customer-service`: credit charge on credit ("fiado") sales
 - `report-service` → `sales-service`, `inventory-service`, `product-service`: read-only aggregation
 - All calls propagate `X-User-Id`, `X-User-Role`, `X-Trace-Id` headers via a Feign `RequestInterceptor`.
+- sales-service also sends `X-Internal-Call: true`. Internal-only endpoints (`inventory/stocks/increment|decrement`, `customers/{id}/credit-charges|credit-reversals`) require it (`InternalCallAuthorization` in each service's `SecurityConfig`) and the gateway answers 404 for them (`GatewayConfig.INTERNAL_ONLY_PATHS`), so no user can move stock or create debt without a sale. The gateway strips `X-Internal-Call` from external requests.
 
 ### 4. Saga Pattern for Sale Completion (sales-service)
 1. Fetch variant details + discounts from product-service

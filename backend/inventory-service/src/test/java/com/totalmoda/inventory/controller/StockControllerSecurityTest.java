@@ -18,7 +18,10 @@ import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -71,5 +74,41 @@ class StockControllerSecurityTest {
     void withoutGatewayIdentity_isRejected() throws Exception {
         mockMvc.perform(get("/api/v1/inventory/stocks"))
                 .andExpect(status().is4xxClientError());
+    }
+
+    // ── Movimientos de stock: solo sales-service (X-Internal-Call), nunca un usuario directo ──
+
+    private static final String MOVE_BODY = """
+            {"saleId": "%s", "items": [{"variantId": "%s", "quantity": 1}]}
+            """.formatted(UUID.randomUUID(), UUID.randomUUID());
+
+    @Test
+    void cajero_cannotIncrementOrDecrementDirectly() throws Exception {
+        for (String op : new String[]{"increment", "decrement"}) {
+            mockMvc.perform(post("/api/v1/inventory/stocks/" + op)
+                            .header("X-User-Id", UUID.randomUUID()).header("X-User-Role", "CAJERO")
+                            .contentType(MediaType.APPLICATION_JSON).content(MOVE_BODY))
+                    .andExpect(status().isForbidden());
+        }
+        verify(stockService, never()).increment(any(), any());
+        verify(stockService, never()).decrement(any(), any());
+    }
+
+    @Test
+    void admin_cannotDecrementDirectlyEither() throws Exception {
+        mockMvc.perform(post("/api/v1/inventory/stocks/decrement")
+                        .header("X-User-Id", UUID.randomUUID()).header("X-User-Role", "ADMIN")
+                        .contentType(MediaType.APPLICATION_JSON).content(MOVE_BODY))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void salesService_canDecrement_withInternalHeader() throws Exception {
+        mockMvc.perform(post("/api/v1/inventory/stocks/decrement")
+                        .header("X-User-Id", UUID.randomUUID()).header("X-User-Role", "CAJERO")
+                        .header("X-Internal-Call", "true")
+                        .contentType(MediaType.APPLICATION_JSON).content(MOVE_BODY))
+                .andExpect(status().is2xxSuccessful());
+        verify(stockService).decrement(any(), any());
     }
 }

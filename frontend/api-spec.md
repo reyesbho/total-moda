@@ -1609,8 +1609,8 @@ Desactiva el cliente (soft delete, `active = false`). El historial de movimiento
 
 ### POST /api/v1/customers/{id}/credit-charges
 
-Registra un cargo a crédito. En el flujo normal lo invoca automáticamente `sales-service` al completar una venta con `creditAmount > 0` — no se llama manualmente desde el frontend salvo casos excepcionales.  
-**Rol:** `ADMIN`, `CAJERO`
+Registra un cargo a crédito. **Solo interno:** lo invoca `sales-service` al completar una venta con `creditAmount > 0`. Desde el gateway responde `404`, y el servicio exige el header `X-Internal-Call: true` (que el gateway elimina de las peticiones externas), para que no se pueda generar deuda sin una venta. Para correcciones manuales usar `POST /adjustments` (solo `ADMIN`).  
+**Rol:** `ADMIN`, `CAJERO` (propagado por `sales-service`)
 
 **Request body:**
 
@@ -1631,8 +1631,8 @@ Registra un cargo a crédito. En el flujo normal lo invoca automáticamente `sal
 
 ### POST /api/v1/customers/{id}/credit-reversals
 
-Revierte (total o parcialmente) el cargo de una venta a crédito cuando se devuelve la venta. En el flujo normal lo invoca automáticamente `sales-service` al procesar `POST /api/v1/sales/{id}/return` sobre una venta con `creditAmount > 0` — no se llama manualmente desde el frontend salvo casos excepcionales.  
-**Rol:** `ADMIN`, `CAJERO`
+Revierte (total o parcialmente) el cargo de una venta a crédito cuando se devuelve la venta. **Solo interno:** lo invoca `sales-service` al procesar `POST /api/v1/sales/{id}/return` sobre una venta con `creditAmount > 0`; mismas restricciones que `credit-charges`.  
+**Rol:** `ADMIN`, `CAJERO` (propagado por `sales-service`)
 
 **Request body:**
 

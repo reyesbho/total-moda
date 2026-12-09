@@ -7,6 +7,7 @@ import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpStatus;
 
 @Configuration
 @RequiredArgsConstructor
@@ -35,9 +36,27 @@ public class GatewayConfig {
     @Value("${services.customer-service.url}")
     private String customerServiceUrl;
 
+    static final String[] INTERNAL_ONLY_PATHS = {
+            "/api/v1/inventory/stocks/increment", "/api/v1/inventory/stocks/increment/**",
+            "/api/v1/inventory/stocks/decrement", "/api/v1/inventory/stocks/decrement/**",
+            "/api/v1/customers/*/credit-charges", "/api/v1/customers/*/credit-charges/**",
+            "/api/v1/customers/*/credit-reversals", "/api/v1/customers/*/credit-reversals/**",
+    };
+
     @Bean
     public RouteLocator routeLocator(RouteLocatorBuilder builder) {
         return builder.routes()
+
+                // Endpoints internos (solo service-to-service): stock y crédito de una venta los mueve
+                // sales-service directamente por la red de Docker. Desde fuera responden 404, para que un
+                // usuario autenticado no pueda alterar stock o deudas sin pasar por una venta.
+                .route("internal-endpoints-blocked", r -> r
+                        .path(INTERNAL_ONLY_PATHS)
+                        .filters(f -> f.filter((exchange, chain) -> {
+                            exchange.getResponse().setStatusCode(HttpStatus.NOT_FOUND);
+                            return exchange.getResponse().setComplete();
+                        }))
+                        .uri("no://op"))
 
                 // Auth service — rutas protegidas con JWT
                 .route("auth-service-users", r -> r

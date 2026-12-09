@@ -29,6 +29,9 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/**").permitAll()
+                        // Solo sales-service (al completar/devolver una venta) puede mover stock sin ajuste manual
+                        .requestMatchers("/api/v1/inventory/stocks/increment", "/api/v1/inventory/stocks/decrement")
+                        .access(InternalCallAuthorization.authenticatedInternalCall())
                         .anyRequest().authenticated()
                 )
                 .addFilterBefore(gatewayHeaderAuthFilter, UsernamePasswordAuthenticationFilter.class)

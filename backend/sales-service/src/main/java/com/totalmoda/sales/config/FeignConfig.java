@@ -12,6 +12,9 @@ public class FeignConfig {
     @Bean
     public RequestInterceptor propagateHeaders() {
         return template -> {
+            // Marca la llamada como interna: inventory y customer solo aceptan así los movimientos de
+            // stock y de crédito de una venta (el gateway elimina este header de peticiones externas)
+            template.header("X-Internal-Call", "true");
             var attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
             if (attrs != null) {
                 var request = attrs.getRequest();
