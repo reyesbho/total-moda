@@ -49,6 +49,13 @@ Descuentos: por producto, por categoría, o global — con fecha de vigencia.
 
 ## Arquitectura de Microservicios
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/arquitectura/arquitectura-dark.png">
+  <img alt="Diagrama de arquitectura de Total Moda: nginx + React, API Gateway y Eureka, 7 microservicios Spring Boot, PostgreSQL y Amazon S3" src="docs/arquitectura/arquitectura.png">
+</picture>
+
+Versión interactiva y autocontenida: [`docs/arquitectura/arquitectura.html`](docs/arquitectura/arquitectura.html) (ábrela en el navegador). Esquema en texto:
+
 ```
 ┌─────────────────────────────────────────┐
 │        Frontend (React + Vite)          │
