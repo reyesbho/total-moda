@@ -29,5 +29,13 @@ export default tseslint.config(
         { varsIgnorePattern: '^_', argsIgnorePattern: '^_' },
       ],
     },
+  },
+  {
+    // No son módulos de componentes: el router solo declara rutas con lazy() y los
+    // primitivos de shadcn exportan también sus variantes (p. ej. buttonVariants).
+    files: ['src/router/**/*.{ts,tsx}', 'src/components/ui/**/*.{ts,tsx}'],
+    rules: {
+      'react-refresh/only-export-components': 'off',
+    },
   }
 )
