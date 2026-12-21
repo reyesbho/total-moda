@@ -4,14 +4,13 @@ import { toast } from 'sonner'
 import {
   ArrowLeftRight,
   Banknote,
-  Barcode,
   Blend,
-  Contact,
   CreditCard,
-  DollarSign,
   Loader2,
   Lock,
-  Search,
+  Plus,
+  ScanBarcode,
+  ShoppingBag,
   X,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -21,14 +20,7 @@ import { Label } from '@/components/ui/label'
 import { Separator } from '@/components/ui/separator'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Badge } from '@/components/ui/badge'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   Dialog,
   DialogContent,
@@ -38,6 +30,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog'
+import { PageHeader } from '@/components/custom/PageHeader'
+import { EmptyState } from '@/components/custom/EmptyState'
+import { SearchInput } from '@/components/custom/SearchInput'
 import { useSale } from '@/admin/hooks/useSale'
 import {
   useCreateSale,
@@ -56,7 +51,7 @@ import { useAuthStore } from '@/auth/store/auth.store'
 import { cn, currencyFormatter } from '@/lib/utils'
 import { extractErrorMessage } from '@/lib/api-error'
 import { parseCreditAmount } from '@/admin/lib/credit-amount'
-import { PAYMENT_LABELS, PAYMENT_COLORS } from '@/constants/sale-status'
+import { PAYMENT_LABELS } from '@/constants/sale-status'
 import type { Customer, PaymentMethod, Sale, VariantSearchResult } from '@/interfaces'
 
 interface NameSearchState {
@@ -260,384 +255,358 @@ export default function POSPage() {
   const isCreatingDraft = createSale.isPending
   const isScanBusy = barcodeLoading || isCreatingDraft
 
+  const itemCount = sale?.items.length ?? 0
+
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-gray-900">
-        {resumeSaleId ? 'Continuar venta' : 'Nueva venta'}
-      </h1>
-      <p className="text-sm text-gray-500 mt-0.5">
-        Escanea o busca un producto para comenzar. La venta se registra con el primer artículo.
-      </p>
+      <PageHeader
+        title={resumeSaleId ? 'Continuar venta' : 'Nueva venta'}
+        description={
+          saleId
+            ? 'Venta en curso. Escanea o busca más artículos y complétala cuando el cliente pague.'
+            : 'Elige el método de pago y, si aplica, el cliente. La venta se registra con el primer artículo.'
+        }
+      />
 
-      {/* Método de pago + notas — visibles desde el inicio, se bloquean en cuanto existe el draft */}
-      <section className="mt-6 bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <div>
-            <Label>Método de pago</Label>
-
-            <RadioGroup
-              value={displayedPaymentMethod}
-              onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
-              disabled={isLocked}
-              className="mt-2 flex flex-wrap gap-2"
-            >
-              {PAYMENT_METHODS.map((value) => {
-                const Icon = PAYMENT_ICONS[value]
-                const selected = displayedPaymentMethod === value
-                return (
-                  <label
-                    key={value}
-                    htmlFor={`pm-${value}`}
-                    className={cn(
-                      'flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm font-medium transition-colors',
-                      isLocked ? 'cursor-not-allowed' : 'cursor-pointer hover:border-gray-300',
-                      selected
-                        ? 'border-primary bg-primary/5 text-gray-900'
-                        : 'border-gray-200 bg-white text-gray-600',
-                      isLocked && !selected && 'opacity-40'
-                    )}
-                  >
-                    <RadioGroupItem value={value} id={`pm-${value}`} />
-                    <Icon className="h-4 w-4 text-gray-500" />
-                    {PAYMENT_LABELS[value]}
-                  </label>
-                )
-              })}
-            </RadioGroup>
-
-            {isLocked && (
-              <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-gray-500">
-                <Lock className="h-3 w-3" />
-                No se puede cambiar una vez iniciada la venta.
-                <button
-                  type="button"
-                  disabled={cancelSale.isPending}
-                  onClick={() => setConfirmCancel(true)}
-                  className="font-medium text-gray-700 underline underline-offset-2 hover:text-gray-900 disabled:opacity-50"
-                >
-                  Cancelar venta para elegir otro
-                </button>
-              </p>
-            )}
-          </div>
-
-          <div className="w-full sm:max-w-xs">
-            <Label htmlFor="notes">Notas (opcional)</Label>
-            <Input
-              id="notes"
-              className="mt-1.5"
-              placeholder="Ej. cliente frecuente"
-              value={displayedNotes}
-              disabled={isLocked}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* Cliente opcional — mismo patrón visual que "Buscar por nombre"; se bloquea junto
-          con método de pago y notas en cuanto existe el draft. */}
-      <section className="mt-4 bg-white rounded-xl border border-gray-200 shadow-sm p-4 sm:p-5">
-        <h2 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
-          <Contact className="h-4 w-4 text-gray-400" />
-          Cliente (opcional)
-        </h2>
-
-        {displayedCustomer ? (
-          <div className="flex items-center justify-between rounded-lg border border-gray-200 p-3 bg-gray-50">
-            <div className="text-sm">
-              <p className="font-medium text-gray-900">{displayedCustomer.fullName}</p>
-              <p className="text-gray-500">
-                {displayedCustomer.documentId ?? 'Sin documento'} · Saldo actual:{' '}
-                {currencyFormatter(displayedCustomer.currentBalance)}
-              </p>
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:grid-rows-[auto_1fr]">
+        {/* 1 · Datos de la venta — en móvil van primero porque se fijan con el primer artículo */}
+        <Card className="lg:col-start-2 lg:row-start-1">
+          <CardHeader className="pb-3">
+            <div>
+              <CardTitle>Datos de la venta</CardTitle>
+              {isLocked && (
+                <CardDescription className="mt-0.5 flex items-center gap-1.5">
+                  <Lock className="size-3" aria-hidden="true" />
+                  Fijados al iniciar la venta
+                </CardDescription>
+              )}
             </div>
-            {!isLocked && (
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setSelectedCustomer(null)}
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <fieldset>
+              <legend className="text-[13px] font-medium">Método de pago</legend>
+              <RadioGroup
+                value={displayedPaymentMethod}
+                onValueChange={(v) => setPaymentMethod(v as PaymentMethod)}
+                disabled={isLocked}
+                className="mt-2 grid grid-cols-2 gap-2"
               >
-                Quitar
-              </Button>
-            )}
-          </div>
-        ) : isLocked ? (
-          <p className="text-sm text-muted-foreground">Venta sin cliente asociado.</p>
-        ) : (
-          <>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <Input
-                  placeholder="Buscar por nombre o documento..."
-                  className="pl-9"
-                  value={customerSearchInput}
-                  onChange={(e) => setCustomerSearchInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') void handleCustomerSearch()
-                  }}
-                />
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => void handleCustomerSearch()}
-                disabled={customerSearch.loading}
-              >
-                {customerSearch.loading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buscar'}
-              </Button>
-            </div>
+                {PAYMENT_METHODS.map((value) => {
+                  const Icon = PAYMENT_ICONS[value]
+                  const selected = displayedPaymentMethod === value
+                  return (
+                    <label
+                      key={value}
+                      htmlFor={`pm-${value}`}
+                      className={cn(
+                        'flex items-center gap-2.5 rounded-lg border px-3 py-2.5 text-sm transition-colors',
+                        'has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring',
+                        isLocked ? 'cursor-not-allowed' : 'cursor-pointer hover:bg-canvas',
+                        selected
+                          ? 'border-primary bg-canvas font-medium text-foreground shadow-xs'
+                          : 'border-border text-muted-foreground',
+                        isLocked && !selected && 'opacity-40'
+                      )}
+                    >
+                      <RadioGroupItem value={value} id={`pm-${value}`} className="sr-only" />
+                      <Icon className={cn('size-4', selected ? 'text-foreground' : 'text-muted-foreground')} aria-hidden="true" />
+                      {PAYMENT_LABELS[value]}
+                    </label>
+                  )
+                })}
+              </RadioGroup>
+            </fieldset>
 
-            {customerSearch.notFound && (
-              <p className="text-red-500 text-sm mt-2">No se encontraron clientes</p>
-            )}
+            <div>
+              <p className="text-[13px] font-medium" id="pos-customer-label">
+                Cliente <span className="font-normal text-muted-foreground">(opcional, para venta a crédito)</span>
+              </p>
 
-            {customerSearch.results.length > 0 && (
-              <div className="mt-3 space-y-2 max-h-48 overflow-y-auto">
-                {customerSearch.results.map((customer) => (
-                  <div
-                    key={customer.id}
-                    className="flex items-center justify-between rounded-lg border border-gray-200 p-3 bg-gray-50"
-                  >
-                    <div className="text-sm">
-                      <p className="font-medium">{customer.fullName}</p>
-                      <p className="text-gray-500">
-                        {customer.documentId ?? 'Sin documento'} · Saldo actual:{' '}
-                        {currencyFormatter(customer.currentBalance)}
-                      </p>
-                    </div>
-                    <Button size="sm" onClick={() => handleSelectCustomer(customer)}>
-                      Seleccionar
+              {displayedCustomer ? (
+                <div className="mt-2 flex items-center justify-between gap-3 rounded-lg border bg-canvas p-3">
+                  <div className="min-w-0 text-sm">
+                    <p className="truncate font-medium text-foreground">{displayedCustomer.fullName}</p>
+                    <p className="text-[13px] text-muted-foreground">
+                      Saldo {currencyFormatter(displayedCustomer.currentBalance)}
+                      {displayedCustomer.documentId ? ` · ${displayedCustomer.documentId}` : ''}
+                    </p>
+                  </div>
+                  {!isLocked && (
+                    <Button variant="ghost" size="sm" onClick={() => setSelectedCustomer(null)}>
+                      Quitar
+                    </Button>
+                  )}
+                </div>
+              ) : isLocked ? (
+                <p className="mt-1 text-sm text-muted-foreground">Venta sin cliente asociado.</p>
+              ) : (
+                <>
+                  <div className="mt-2 flex gap-2">
+                    <SearchInput
+                      placeholder="Nombre o documento"
+                      aria-labelledby="pos-customer-label"
+                      value={customerSearchInput}
+                      onChange={(e) => setCustomerSearchInput(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') void handleCustomerSearch()
+                      }}
+                    />
+                    <Button
+                      variant="outline"
+                      onClick={() => void handleCustomerSearch()}
+                      disabled={customerSearch.loading}
+                    >
+                      {customerSearch.loading ? <Loader2 className="animate-spin" /> : 'Buscar'}
                     </Button>
                   </div>
-                ))}
-              </div>
-            )}
-          </>
-        )}
-      </section>
 
-      <div className="grid lg:grid-cols-3 gap-6 mt-6">
-        <div className="lg:col-span-2 space-y-4">
-          {/* Escaneo — la acción principal y de mayor frecuencia; el chip de ícono sólido
-              (mismo recurso que los stat cards del Dashboard) le da énfasis sin salirse
-              del sistema de tarjetas estándar del portal */}
-          <div className="bg-white rounded-xl border border-gray-200 p-5 sm:p-6 shadow-sm">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="p-1.5 rounded-lg bg-blue-500 text-white">
-                <Barcode className="h-4 w-4" />
-              </div>
-              <h2 className="text-lg font-semibold text-gray-900">Escanear código de barras</h2>
+                  {customerSearch.notFound && (
+                    <p className="mt-2 text-[13px] text-muted-foreground" role="status">
+                      Ningún cliente coincide. Revisa el nombre o regístralo en Clientes.
+                    </p>
+                  )}
+
+                  {customerSearch.results.length > 0 && (
+                    <ul className="mt-2 max-h-48 divide-y overflow-y-auto rounded-lg border" aria-label="Clientes encontrados">
+                      {customerSearch.results.map((customer) => (
+                        <li key={customer.id} className="flex items-center justify-between gap-3 p-2.5 pl-3">
+                          <div className="min-w-0 text-sm">
+                            <p className="truncate font-medium">{customer.fullName}</p>
+                            <p className="text-[13px] text-muted-foreground">
+                              Saldo {currencyFormatter(customer.currentBalance)}
+                              {customer.documentId ? ` · ${customer.documentId}` : ''}
+                            </p>
+                          </div>
+                          <Button size="sm" variant="outline" onClick={() => handleSelectCustomer(customer)}>
+                            Elegir
+                          </Button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </>
+              )}
             </div>
 
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Barcode className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
-                <Input
-                  ref={barcodeInputRef}
-                  placeholder="Escanea o escribe el código de barras..."
-                  className="h-12 pl-11 text-base font-mono tracking-wide"
-                  value={barcodeInput}
-                  disabled={isScanBusy}
-                  onChange={(e) => setBarcodeInput(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') void handleBarcodeScan()
-                  }}
-                />
-              </div>
-              <Button
-                variant="outline"
-                className="h-12 px-5"
-                onClick={() => void handleBarcodeScan()}
-                disabled={isScanBusy}
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="notes">
+                Notas <span className="font-normal text-muted-foreground">(opcional)</span>
+              </Label>
+              <Input
+                id="notes"
+                placeholder="Ej. cliente frecuente"
+                value={displayedNotes}
+                disabled={isLocked}
+                onChange={(e) => setNotes(e.target.value)}
+              />
+            </div>
+
+            {isLocked && (
+              <button
+                type="button"
+                disabled={cancelSale.isPending}
+                onClick={() => setConfirmCancel(true)}
+                className="text-[13px] font-medium text-muted-foreground underline decoration-border underline-offset-4 hover:text-foreground hover:decoration-foreground disabled:opacity-50"
               >
-                {isScanBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Agregar'}
-              </Button>
-            </div>
-            <p className="text-xs text-gray-500 mt-2">
-              El producto se agrega automáticamente al escanear
-              {!saleId ? ' — la venta se inicia con el primer producto.' : '.'}
-            </p>
-          </div>
+                ¿Necesitas cambiar estos datos? Cancela la venta y empieza otra.
+              </button>
+            )}
+          </CardContent>
+        </Card>
 
-          <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3 flex items-center gap-2">
-              <Search className="h-4 w-4 text-gray-400" />
-              Buscar por nombre
-            </h2>
+        {/* 2 · Captura de artículos */}
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-span-2 lg:row-start-1">
+          <Card className="border-foreground/15 shadow-sm">
+            <CardContent className="p-5">
+              <Label htmlFor="barcode-input" className="text-sm">
+                Escanear código de barras
+              </Label>
+              <div className="mt-2 flex gap-2">
+                <div className="relative flex-1">
+                  <ScanBarcode
+                    className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    id="barcode-input"
+                    ref={barcodeInputRef}
+                    placeholder="Escanea el código"
+                    autoComplete="off"
+                    inputMode="numeric"
+                    className="h-12 pl-11 font-mono text-base placeholder:font-sans"
+                    value={barcodeInput}
+                    disabled={isScanBusy}
+                    onChange={(e) => setBarcodeInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void handleBarcodeScan()
+                    }}
+                    aria-describedby="barcode-hint"
+                  />
+                </div>
+                <Button
+                  variant="outline"
+                  className="h-12 px-5"
+                  onClick={() => void handleBarcodeScan()}
+                  disabled={isScanBusy || !barcodeInput.trim()}
+                >
+                  {isScanBusy ? <Loader2 className="animate-spin" /> : 'Agregar'}
+                </Button>
+              </div>
+              <p id="barcode-hint" className="mt-2 text-[13px] text-muted-foreground">
+                El artículo se agrega al escanear{!saleId ? '; la venta se inicia con el primero.' : '.'}
+              </p>
+            </CardContent>
+          </Card>
 
-            <div className="flex gap-2">
-              <div className="relative flex-1">
-                <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                <Input
-                  placeholder="Buscar por nombre de producto..."
-                  className="pl-9"
+          <Card>
+            <CardContent className="p-5">
+              <Label htmlFor="name-search" className="text-sm">
+                Buscar por nombre
+              </Label>
+              <div className="mt-2 flex gap-2">
+                <SearchInput
+                  id="name-search"
+                  placeholder="Nombre del producto"
                   value={searchInput}
                   onChange={(e) => setSearchInput(e.target.value)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') void handleNameSearch()
                   }}
                 />
+                <Button
+                  variant="outline"
+                  onClick={() => void handleNameSearch()}
+                  disabled={nameSearch.loading}
+                >
+                  {nameSearch.loading ? <Loader2 className="animate-spin" /> : 'Buscar'}
+                </Button>
               </div>
-              <Button
-                variant="outline"
-                onClick={() => void handleNameSearch()}
-                disabled={nameSearch.loading}
-              >
-                {nameSearch.loading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  'Buscar'
-                )}
-              </Button>
-            </div>
 
-            {nameSearch.notFound && (
-              <p className="text-red-500 text-sm mt-2">No se encontraron variantes</p>
-            )}
+              {nameSearch.notFound && (
+                <p className="mt-2 text-[13px] text-muted-foreground" role="status">
+                  Ningún producto coincide con “{searchInput.trim()}”. Prueba con otra palabra o escanea la etiqueta.
+                </p>
+              )}
 
-            {nameSearch.results.length > 0 && (
-              <div className="mt-3 space-y-2 max-h-64 overflow-y-auto">
-                {nameSearch.results.map((variant) => {
-                  const rowBusy = busyVariantId === variant.id
-                  return (
-                    <div
-                      key={variant.id}
-                      className="flex items-center justify-between rounded-lg border border-gray-200 p-3 bg-gray-50"
-                    >
-                      <div className="text-sm">
-                        <p className="font-medium">{variant.productName}</p>
-                        <p className="text-gray-500">
-                          {variant.size} · {variant.color} ·{' '}
-                          <span className="font-mono">{variant.sku}</span>
-                        </p>
-                        <p className="text-gray-700 font-medium mt-0.5 tabular-nums">
-                          {currencyFormatter(variant.effectivePrice)}
-                        </p>
-                      </div>
-                      <Button
-                        size="sm"
-                        disabled={busyVariantId !== null}
-                        onClick={() => handleAddVariant(variant)}
-                      >
-                        {rowBusy ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          'Agregar'
-                        )}
-                      </Button>
-                    </div>
-                  )
-                })}
-              </div>
-            )}
-          </div>
+              {nameSearch.results.length > 0 && (
+                <ul className="mt-3 max-h-72 divide-y overflow-y-auto rounded-lg border" aria-label="Productos encontrados">
+                  {nameSearch.results.map((variant) => {
+                    const rowBusy = busyVariantId === variant.id
+                    return (
+                      <li key={variant.id} className="flex items-center justify-between gap-3 p-2.5 pl-3">
+                        <div className="min-w-0 text-sm">
+                          <p className="truncate font-medium">{variant.productName}</p>
+                          <p className="text-[13px] text-muted-foreground">
+                            {variant.size} · {variant.color} · <span className="font-mono">{variant.sku}</span>
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-3">
+                          <span className="text-sm font-medium tabular-nums">{currencyFormatter(variant.effectivePrice)}</span>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busyVariantId !== null}
+                            onClick={() => handleAddVariant(variant)}
+                            aria-label={`Agregar ${variant.productName} ${variant.size} ${variant.color}`}
+                          >
+                            {rowBusy ? <Loader2 className="animate-spin" /> : <Plus />}
+                            <span className="hidden sm:inline">Agregar</span>
+                          </Button>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
 
-          <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">Ítems de la venta</h2>
+          <Card className="overflow-hidden">
+            <CardHeader className="pb-3">
+              <CardTitle>
+                Artículos
+                {itemCount > 0 && <span className="ml-2 font-normal text-muted-foreground tabular-nums">{itemCount}</span>}
+              </CardTitle>
+            </CardHeader>
 
-            {!sale || sale.items.length === 0 ? (
-              <p className="text-muted-foreground text-sm text-center py-8">
-                Sin productos. Escanea o busca un producto para agregarlo.
-              </p>
+            {!sale || itemCount === 0 ? (
+              <EmptyState
+                icon={ShoppingBag}
+                title="La venta está vacía"
+                description="Escanea una etiqueta o busca el producto por nombre para agregarlo."
+                className="border-t py-10"
+              />
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Producto</TableHead>
-                    <TableHead>Talla</TableHead>
-                    <TableHead>Color</TableHead>
-                    <TableHead>SKU</TableHead>
-                    <TableHead>Precio unit.</TableHead>
-                    <TableHead>Subtotal</TableHead>
-                    <TableHead className="w-10" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sale.items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{item.productName}</TableCell>
-                      <TableCell>{item.size}</TableCell>
-                      <TableCell>{item.color}</TableCell>
-                      <TableCell className="font-mono text-xs text-gray-500">
-                        {item.sku}
-                      </TableCell>
-                      <TableCell className="tabular-nums">
-                        {item.discountName ? (
-                          <div className="flex flex-col gap-0.5">
-                            <span className="line-through text-gray-400 text-xs">
-                              {currencyFormatter(item.originalPrice)}
-                            </span>
-                            <span className="text-green-600 font-medium">
-                              {currencyFormatter(item.unitPrice)}
-                            </span>
-                            <Badge className="text-xs bg-green-100 text-green-800 border-0 w-fit">
-                              {item.discountName}
-                            </Badge>
-                          </div>
-                        ) : (
-                          currencyFormatter(item.unitPrice)
-                        )}
-                      </TableCell>
-                      <TableCell className="tabular-nums">{currencyFormatter(item.subtotal)}</TableCell>
-                      <TableCell>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive hover:text-destructive"
-                          disabled={removeItem.isPending}
-                          onClick={() => removeItem.mutate(item.id)}
-                        >
-                          <X className="h-4 w-4" />
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              <ul className="divide-y border-t" aria-label="Artículos de la venta">
+                {sale.items.map((item) => (
+                  <li key={item.id} className="flex items-start gap-3 px-5 py-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-medium text-foreground">{item.productName}</p>
+                      <p className="text-[13px] text-muted-foreground">
+                        {item.size} · {item.color} · <span className="font-mono">{item.sku}</span>
+                        {item.quantity > 1 && <> · {item.quantity} × {currencyFormatter(item.unitPrice)}</>}
+                      </p>
+                      {item.discountName && (
+                        <Badge variant="brand" className="mt-1.5">{item.discountName}</Badge>
+                      )}
+                    </div>
+                    <div className="text-right tabular-nums">
+                      {item.discountName && (
+                        <p className="text-xs text-muted-foreground line-through">{currencyFormatter(item.originalPrice)}</p>
+                      )}
+                      <p className={cn('font-medium', item.discountName && 'text-brand')}>{currencyFormatter(item.subtotal)}</p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="-mr-2 text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                      disabled={removeItem.isPending}
+                      onClick={() => removeItem.mutate(item.id)}
+                      aria-label={`Quitar ${item.productName} ${item.size} ${item.color}`}
+                    >
+                      <X />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
             )}
-          </div>
+          </Card>
         </div>
 
-        <aside className="lg:sticky lg:top-6 h-fit">
-          <div className="bg-white rounded-xl border border-gray-200 p-5 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900 mb-3">Resumen de venta</h2>
+        {/* 3 · Cobro */}
+        <aside className="self-start lg:sticky lg:top-6 lg:col-start-2 lg:row-start-2" aria-label="Resumen de la venta">
+          <Card>
+            <CardContent className="p-5">
+              <TillTotal amount={sale?.totalAmount ?? 0} itemCount={itemCount} />
 
-            <TillTotal amount={sale?.totalAmount ?? 0} itemCount={sale?.items.length ?? 0} />
+              <div className="mt-4 flex items-center justify-between text-sm">
+                <span className="text-muted-foreground">Pago</span>
+                <span className="font-medium">{PAYMENT_LABELS[displayedPaymentMethod]}</span>
+              </div>
 
-            <div className="mt-4 flex items-center justify-between text-sm">
-              <span className="text-gray-500">Método de pago</span>
-              <span
-                className={cn(
-                  PAYMENT_COLORS[displayedPaymentMethod],
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium'
-                )}
+              <Separator className="my-4" />
+
+              <Button
+                size="lg"
+                className="w-full"
+                disabled={!sale || itemCount === 0 || completeSale.isPending}
+                onClick={() => setConfirmComplete(true)}
               >
-                {PAYMENT_LABELS[displayedPaymentMethod]}
-              </span>
-            </div>
+                {completeSale.isPending && <Loader2 className="animate-spin" />}
+                Completar venta
+              </Button>
 
-            <Separator className="my-4" />
-
-            <Button
-              className="w-full h-11"
-              disabled={!sale || sale.items.length === 0 || completeSale.isPending}
-              onClick={() => setConfirmComplete(true)}
-            >
-              {completeSale.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Completar venta
-            </Button>
-
-            <Button
-              className="w-full mt-2 text-destructive"
-              variant="outline"
-              disabled={!saleId || cancelSale.isPending}
-              onClick={() => setConfirmCancel(true)}
-            >
-              {cancelSale.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-              Cancelar venta
-            </Button>
-          </div>
+              <Button
+                className="mt-2 w-full text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
+                variant="ghost"
+                disabled={!saleId || cancelSale.isPending}
+                onClick={() => setConfirmCancel(true)}
+              >
+                {cancelSale.isPending && <Loader2 className="animate-spin" />}
+                Cancelar venta
+              </Button>
+            </CardContent>
+          </Card>
         </aside>
       </div>
 
@@ -655,8 +624,9 @@ export default function POSPage() {
         <ConfirmDialog
           open={confirmComplete}
           title="¿Completar venta?"
-          description="Se descontará el stock y la venta quedará registrada."
-          confirmLabel="Completar"
+          description={`Se cobrarán ${currencyFormatter(sale?.totalAmount ?? 0)} en ${PAYMENT_LABELS[displayedPaymentMethod].toLowerCase()}. Se descontará el stock y la venta quedará registrada.`}
+          confirmLabel="Completar venta"
+          cancelLabel="Volver"
           variant="default"
           onConfirm={() => {
             setConfirmComplete(false)
@@ -671,6 +641,7 @@ export default function POSPage() {
         title="¿Cancelar venta?"
         description="La venta en borrador será cancelada."
         confirmLabel="Cancelar venta"
+        cancelLabel="Seguir con la venta"
         variant="destructive"
         onConfirm={() => {
           setConfirmCancel(false)
@@ -715,11 +686,11 @@ function CompleteSaleDialog({
         <DialogHeader>
           <DialogTitle>¿Completar venta?</DialogTitle>
           <DialogDescription>
-            Se descontará el stock y la venta quedará registrada.
+            Total {currencyFormatter(sale.totalAmount)}. Se descontará el stock y la venta quedará registrada.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="flex flex-col gap-1.5">
+        <div className="mt-5 flex flex-col gap-1.5">
           <Label htmlFor="credit-amount">Monto a crédito (opcional)</Label>
           <Input
             id="credit-amount"
@@ -734,8 +705,8 @@ function CompleteSaleDialog({
               setError(null)
             }}
           />
-          {error && <p className="text-xs text-destructive">{error}</p>}
-          <p className="text-xs text-gray-500">
+          {error && <p role="alert" className="text-[13px] text-destructive">{error}</p>}
+          <p className="text-xs text-muted-foreground">
             {balance
               ? `Crédito disponible del cliente: ${
                   balance.availableCredit != null
@@ -748,11 +719,11 @@ function CompleteSaleDialog({
 
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            Cancelar
+            Volver
           </Button>
           <Button onClick={handleConfirm} disabled={isPending}>
-            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Completar
+            {isPending && <Loader2 className="animate-spin" />}
+            Completar venta
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -760,23 +731,15 @@ function CompleteSaleDialog({
   )
 }
 
-// Total a cobrar — mismo patrón que los stat cards del Dashboard: número grande en
-// text-3xl font-bold text-gray-900 con un chip de ícono sólido como acento puntual.
+// Total a cobrar: la cifra más grande de la pantalla, legible a distancia del mostrador.
 function TillTotal({ amount, itemCount }: { amount: number; itemCount: number }) {
   return (
-    <div className="flex items-start justify-between">
-      <div>
-        <p className="text-sm font-medium text-gray-600">Total a cobrar</p>
-        <p className="text-3xl font-bold text-gray-900 mt-1 tabular-nums">
-          {currencyFormatter(amount)}
-        </p>
-        <p className="text-xs text-gray-500 mt-1">
-          {itemCount} {itemCount === 1 ? 'artículo' : 'artículos'}
-        </p>
-      </div>
-      <div className="p-3 rounded-lg bg-green-500 text-white">
-        <DollarSign size={20} />
-      </div>
+    <div aria-live="polite">
+      <p className="text-[13px] font-medium text-muted-foreground">Total a cobrar</p>
+      <p className="mt-1 text-4xl font-semibold tracking-tight tabular-nums">{currencyFormatter(amount)}</p>
+      <p className="mt-1 text-[13px] text-muted-foreground">
+        {itemCount} {itemCount === 1 ? 'artículo' : 'artículos'}
+      </p>
     </div>
   )
 }

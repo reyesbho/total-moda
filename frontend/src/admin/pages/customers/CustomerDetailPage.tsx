@@ -1,12 +1,17 @@
 import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { ArrowLeft, CreditCard, DollarSign, Wallet } from 'lucide-react'
+import { CircleDollarSign, CreditCard, HandCoins, History, Loader2, UserX, Wallet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
+import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { PageHeader } from '@/components/custom/PageHeader'
+import { StatCard } from '@/components/custom/StatCard'
+import { EmptyState } from '@/components/custom/EmptyState'
+import { Pagination } from '@/components/custom/Pagination'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -22,6 +27,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from '@/components/ui/dialog'
 import {
   useCustomerBalance,
@@ -30,8 +36,8 @@ import {
 } from '@/admin/hooks/useCustomerDetail'
 import { useRegisterAdjustment, useRegisterPayment } from '@/admin/hooks/useCustomerMutations'
 import { useAuthStore } from '@/auth/store/auth.store'
-import { cn, currencyFormatter, formatDate } from '@/lib/utils'
-import { CREDIT_MOVEMENT_COLORS, CREDIT_MOVEMENT_LABELS } from '@/constants/customer'
+import { currencyFormatter, formatDate } from '@/lib/utils'
+import { CREDIT_MOVEMENT_VARIANT, CREDIT_MOVEMENT_LABELS } from '@/constants/customer'
 
 interface MovementFormValues {
   amount: string
@@ -62,9 +68,10 @@ function PaymentDialog({ customerId, onClose }: { customerId: string; onClose: (
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Registrar abono</DialogTitle>
+          <DialogDescription>El monto se descuenta del saldo que debe el cliente.</DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="pay-amount">Monto</Label>
             <Input
@@ -78,7 +85,7 @@ function PaymentDialog({ customerId, onClose }: { customerId: string; onClose: (
               })}
               aria-invalid={!!errors.amount}
             />
-            {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
+            {errors.amount && <p role="alert" className="text-[13px] text-destructive">{errors.amount.message}</p>}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -91,7 +98,8 @@ function PaymentDialog({ customerId, onClose }: { customerId: string; onClose: (
               Cancelar
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Registrando...' : 'Registrar abono'}
+              {mutation.isPending && <Loader2 className="animate-spin" />}
+              {mutation.isPending ? 'Registrando…' : 'Registrar abono'}
             </Button>
           </DialogFooter>
         </form>
@@ -124,12 +132,12 @@ function AdjustmentDialog({ customerId, onClose }: { customerId: string; onClose
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Ajuste manual de saldo</DialogTitle>
+          <DialogDescription>
+            Un monto positivo aumenta la deuda del cliente; uno negativo la reduce o condona.
+          </DialogDescription>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground -mt-1">
-          Un monto positivo aumenta la deuda del cliente; uno negativo la reduce o condona.
-        </p>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="adj-amount">Monto (+ / -)</Label>
             <Input
@@ -142,7 +150,7 @@ function AdjustmentDialog({ customerId, onClose }: { customerId: string; onClose
               })}
               aria-invalid={!!errors.amount}
             />
-            {errors.amount && <p className="text-xs text-destructive">{errors.amount.message}</p>}
+            {errors.amount && <p role="alert" className="text-[13px] text-destructive">{errors.amount.message}</p>}
           </div>
 
           <div className="flex flex-col gap-1.5">
@@ -153,7 +161,7 @@ function AdjustmentDialog({ customerId, onClose }: { customerId: string; onClose
               {...register('referenceNote', { required: 'El motivo es requerido' })}
             />
             {errors.referenceNote && (
-              <p className="text-xs text-destructive">{errors.referenceNote.message}</p>
+              <p role="alert" className="text-[13px] text-destructive">{errors.referenceNote.message}</p>
             )}
           </div>
 
@@ -162,7 +170,8 @@ function AdjustmentDialog({ customerId, onClose }: { customerId: string; onClose
               Cancelar
             </Button>
             <Button type="submit" disabled={mutation.isPending}>
-              {mutation.isPending ? 'Aplicando...' : 'Aplicar ajuste'}
+              {mutation.isPending && <Loader2 className="animate-spin" />}
+              {mutation.isPending ? 'Aplicando…' : 'Aplicar ajuste'}
             </Button>
           </DialogFooter>
         </form>
@@ -194,185 +203,149 @@ export default function CustomerDetailPage() {
     return (
       <div className="space-y-6">
         <Skeleton className="h-10 w-64" />
-        <div className="grid sm:grid-cols-3 gap-6">
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
+        <div className="grid sm:grid-cols-3 gap-4">
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <Skeleton className="h-28 w-full rounded-xl" />
+          <Skeleton className="h-28 w-full rounded-xl" />
         </div>
-        <Skeleton className="h-64 w-full" />
+        <Skeleton className="h-64 w-full rounded-xl" />
       </div>
     )
   }
 
   if (isError || !customer) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 gap-4">
-        <p className="text-muted-foreground">Cliente no encontrado</p>
-        <Button variant="outline" onClick={() => navigate(-1)}>
-          Volver
-        </Button>
-      </div>
+      <EmptyState
+        icon={UserX}
+        title="No encontramos este cliente"
+        description="Puede que el enlace sea incorrecto o que el cliente se haya eliminado."
+        className="py-24"
+        action={
+          <Button variant="outline" onClick={() => navigate('/admin/customers')}>
+            Ir a clientes
+          </Button>
+        }
+      />
     )
   }
 
+  const contactDetails = [customer.documentId && `Documento ${customer.documentId}`, customer.phone, customer.email].filter(Boolean)
+  const currentBalance = balance?.currentBalance ?? customer.currentBalance
+
   return (
     <div>
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold text-gray-900">{customer.fullName}</h1>
-            <Badge variant={customer.active ? 'default' : 'secondary'}>
-              {customer.active ? 'Activo' : 'Inactivo'}
-            </Badge>
+      <PageHeader
+        title={customer.fullName}
+        badge={
+          <Badge variant={customer.active ? 'success' : 'secondary'} dot>
+            {customer.active ? 'Activo' : 'Inactivo'}
+          </Badge>
+        }
+        description={contactDetails.length ? contactDetails.join(' · ') : 'Sin datos de contacto registrados'}
+        backTo="/admin/customers"
+        backLabel="Volver a clientes"
+        actions={
+          <>
+            {isAdmin && (
+              <Button variant="outline" onClick={() => setShowAdjustDialog(true)}>
+                Ajuste manual
+              </Button>
+            )}
+            <Button onClick={() => setShowPaymentDialog(true)}>
+              <HandCoins />
+              Registrar abono
+            </Button>
+          </>
+        }
+      />
+
+      <section aria-label="Crédito" className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <StatCard
+          label="Saldo actual"
+          icon={CreditCard}
+          value={currencyFormatter(currentBalance)}
+          tone={currentBalance > 0 ? 'destructive' : 'default'}
+          hint={currentBalance > 0 ? 'Monto que el cliente debe' : 'Sin adeudo'}
+        />
+        <StatCard
+          label="Límite de crédito"
+          icon={Wallet}
+          value={customer.creditLimit != null ? currencyFormatter(customer.creditLimit) : 'Sin límite'}
+        />
+        <StatCard
+          label="Crédito disponible"
+          icon={CircleDollarSign}
+          value={balance?.availableCredit != null ? currencyFormatter(balance.availableCredit) : 'Sin límite'}
+          tone={balance?.availableCredit != null ? 'success' : 'default'}
+        />
+      </section>
+
+      <Card className="mt-6 overflow-hidden">
+        <CardHeader>
+          <div>
+            <CardTitle>Movimientos</CardTitle>
+            <CardDescription>Cargos por ventas a crédito, abonos y ajustes.</CardDescription>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {customer.documentId ? `Documento: ${customer.documentId}` : 'Sin documento registrado'}
-            {customer.phone ? ` · ${customer.phone}` : ''}
-            {customer.email ? ` · ${customer.email}` : ''}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mt-6">
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Saldo actual</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1 tabular-nums">
-                {currencyFormatter(balance?.currentBalance ?? customer.currentBalance)}
-              </p>
-            </div>
-            <div className="p-3 rounded-lg bg-red-500 text-white">
-              <CreditCard size={20} />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Límite de crédito</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1 tabular-nums">
-                {customer.creditLimit != null ? currencyFormatter(customer.creditLimit) : 'Sin límite'}
-              </p>
-            </div>
-            <div className="p-3 rounded-lg bg-blue-500 text-white">
-              <Wallet size={20} />
-            </div>
-          </div>
-        </div>
-
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Crédito disponible</p>
-              <p className="text-3xl font-bold text-gray-900 mt-1 tabular-nums">
-                {balance?.availableCredit != null ? currencyFormatter(balance.availableCredit) : 'Sin límite'}
-              </p>
-            </div>
-            <div className="p-3 rounded-lg bg-green-500 text-white">
-              <DollarSign size={20} />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="grid lg:grid-cols-3 gap-6 mt-6">
-        <div className="lg:col-span-2 bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Historial de movimientos</h2>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Tipo</TableHead>
-                <TableHead>Monto</TableHead>
-                <TableHead>Nota</TableHead>
-                <TableHead>Fecha</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {movementsLoading &&
-                Array.from({ length: 4 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell colSpan={4}>
-                      <Skeleton className="h-5 w-full" />
-                    </TableCell>
-                  </TableRow>
-                ))}
-
-              {!movementsLoading && movements?.content.length === 0 && (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-center text-gray-400 py-12">
-                    Sin movimientos registrados
+        </CardHeader>
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Tipo</TableHead>
+              <TableHead className="text-right">Monto</TableHead>
+              <TableHead className="hidden sm:table-cell">Nota</TableHead>
+              <TableHead>Fecha</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {movementsLoading &&
+              Array.from({ length: 4 }).map((_, i) => (
+                <TableRow key={i}>
+                  <TableCell colSpan={4}>
+                    <Skeleton className="h-5 w-full" />
                   </TableCell>
                 </TableRow>
-              )}
+              ))}
 
-              {!movementsLoading &&
-                movements?.content.map((movement) => (
-                  <TableRow key={movement.id}>
-                    <TableCell>
-                      <Badge className={cn('text-xs border-0', CREDIT_MOVEMENT_COLORS[movement.movementType])}>
-                        {CREDIT_MOVEMENT_LABELS[movement.movementType]}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="tabular-nums font-medium">
-                      {currencyFormatter(movement.amount)}
-                    </TableCell>
-                    <TableCell className="text-gray-500 text-sm">
-                      {movement.referenceNote ?? '—'}
-                    </TableCell>
-                    <TableCell className="text-gray-500 text-sm">
-                      {formatDate(movement.createdAt)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-            </TableBody>
-          </Table>
+            {!movementsLoading && movements?.content.length === 0 && (
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={4} className="p-0">
+                  <EmptyState
+                    icon={History}
+                    title="Sin movimientos"
+                    description="Aquí aparecerán las compras a crédito y los abonos de este cliente."
+                  />
+                </TableCell>
+              </TableRow>
+            )}
 
-          {movements && movements.totalPages > 1 && (
-            <div className="flex items-center justify-center gap-3 mt-4">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={movements.number === 0}
-                onClick={() => setMovementsPage((p) => p - 1)}
-              >
-                Anterior
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                Página {movements.number + 1} de {movements.totalPages}
-              </span>
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={movements.number >= movements.totalPages - 1}
-                onClick={() => setMovementsPage((p) => p + 1)}
-              >
-                Siguiente
-              </Button>
-            </div>
-          )}
-        </div>
+            {!movementsLoading &&
+              movements?.content.map((movement) => (
+                <TableRow key={movement.id}>
+                  <TableCell>
+                    <Badge variant={CREDIT_MOVEMENT_VARIANT[movement.movementType]}>
+                      {CREDIT_MOVEMENT_LABELS[movement.movementType]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-right font-medium">{currencyFormatter(movement.amount)}</TableCell>
+                  <TableCell className="hidden max-w-xs truncate text-muted-foreground sm:table-cell">
+                    {movement.referenceNote ?? '—'}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">{formatDate(movement.createdAt)}</TableCell>
+                </TableRow>
+              ))}
+          </TableBody>
+        </Table>
 
-        <div>
-          <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold mb-4">Acciones</h2>
-            <div className="flex flex-col gap-2">
-              <Button className="w-full" onClick={() => setShowPaymentDialog(true)}>
-                Registrar abono
-              </Button>
-              {isAdmin && (
-                <Button variant="outline" className="w-full" onClick={() => setShowAdjustDialog(true)}>
-                  Ajuste manual
-                </Button>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
+        {movements && (
+          <Pagination
+            page={movements.number}
+            totalPages={movements.totalPages}
+            totalElements={movements.totalElements}
+            itemLabel="movimientos"
+            onPageChange={setMovementsPage}
+          />
+        )}
+      </Card>
 
       {showPaymentDialog && (
         <PaymentDialog customerId={customer.id} onClose={() => setShowPaymentDialog(false)} />

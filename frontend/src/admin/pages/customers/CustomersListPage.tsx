@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { Ban, Pencil, Plus, Search } from 'lucide-react'
+import { Ban, Contact, Loader2, Pencil, Plus, SearchX } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Card } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -23,6 +24,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog'
+import { PageHeader } from '@/components/custom/PageHeader'
+import { EmptyState } from '@/components/custom/EmptyState'
+import { Pagination } from '@/components/custom/Pagination'
+import { SearchInput } from '@/components/custom/SearchInput'
 import {
   useCreateCustomer,
   useUpdateCustomer,
@@ -30,7 +35,7 @@ import {
 } from '@/admin/hooks/useCustomerMutations'
 import { useCustomers } from '@/admin/hooks/useCustomers'
 import { useAuthStore } from '@/auth/store/auth.store'
-import { currencyFormatter } from '@/lib/utils'
+import { cn, currencyFormatter } from '@/lib/utils'
 import type { Customer, CustomerPayload } from '@/interfaces'
 
 interface CustomerFormValues {
@@ -99,7 +104,7 @@ function CustomerDialog({ state, onClose }: { state: DialogState; onClose: () =>
           <DialogTitle>{isEditing ? 'Editar cliente' : 'Nuevo cliente'}</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="c-fullName">Nombre completo</Label>
             <Input
@@ -108,11 +113,11 @@ function CustomerDialog({ state, onClose }: { state: DialogState; onClose: () =>
               aria-invalid={!!errors.fullName}
             />
             {errors.fullName && (
-              <p className="text-xs text-destructive">{errors.fullName.message}</p>
+              <p role="alert" className="text-[13px] text-destructive">{errors.fullName.message}</p>
             )}
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
+          <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="c-documentId">Documento</Label>
               <Input id="c-documentId" {...register('documentId')} />
@@ -135,7 +140,7 @@ function CustomerDialog({ state, onClose }: { state: DialogState; onClose: () =>
               type="number"
               min={0}
               step="0.01"
-              placeholder="Sin límite"
+              placeholder="Vacío = sin límite"
               {...register('creditLimit')}
             />
           </div>
@@ -145,7 +150,8 @@ function CustomerDialog({ state, onClose }: { state: DialogState; onClose: () =>
               Cancelar
             </Button>
             <Button type="submit" disabled={isPending}>
-              {isPending ? 'Guardando...' : 'Guardar'}
+              {isPending && <Loader2 className="animate-spin" />}
+              {isPending ? 'Guardando…' : 'Guardar'}
             </Button>
           </DialogFooter>
         </form>
@@ -196,59 +202,80 @@ export default function CustomersListPage() {
     setDeactivateTarget(null)
   }
 
+  const isSearching = debouncedSearch.trim().length > 0
+
   return (
     <div>
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-semibold text-gray-900">Clientes</h1>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nuevo cliente
-        </Button>
-      </div>
+      <PageHeader
+        title="Clientes"
+        description="Clientes con cuenta de crédito: saldo, límite y movimientos."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus />
+            Nuevo cliente
+          </Button>
+        }
+      />
 
-      <div className="mt-4 flex gap-3">
-        <div className="relative w-72">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            placeholder="Buscar por nombre o documento..."
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-3 border-b p-3">
+          <SearchInput
+            placeholder="Nombre o documento…"
+            aria-label="Buscar clientes"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="pl-9"
+            containerClassName="sm:max-w-xs"
           />
+          {data && (
+            <p className="ml-auto text-[13px] text-muted-foreground" aria-live="polite">
+              {data.totalElements} {data.totalElements === 1 ? 'cliente' : 'clientes'}
+            </p>
+          )}
         </div>
-      </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm mt-6 overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
               <TableHead>Nombre</TableHead>
-              <TableHead>Documento</TableHead>
-              <TableHead>Teléfono</TableHead>
-              <TableHead>Saldo actual</TableHead>
-              <TableHead>Límite de crédito</TableHead>
+              <TableHead className="hidden md:table-cell">Documento</TableHead>
+              <TableHead className="hidden lg:table-cell">Teléfono</TableHead>
+              <TableHead className="text-right">Saldo actual</TableHead>
+              <TableHead className="hidden text-right sm:table-cell">Límite de crédito</TableHead>
               <TableHead>Estado</TableHead>
-              <TableHead className="w-20">Acciones</TableHead>
+              <TableHead className="w-24 text-right"><span className="sr-only">Acciones</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {isLoading &&
               Array.from({ length: 6 }).map((_, i) => (
                 <TableRow key={i}>
-                  <TableCell><Skeleton className="h-4 w-36" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-24" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                  <TableCell><Skeleton className="h-4 w-20" /></TableCell>
-                  <TableCell><Skeleton className="h-5 w-16 rounded-full" /></TableCell>
-                  <TableCell><Skeleton className="h-8 w-16" /></TableCell>
+                  <TableCell colSpan={7}><Skeleton className="h-5 w-full" /></TableCell>
                 </TableRow>
               ))}
 
             {!isLoading && data?.content.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={7} className="text-center text-gray-400 py-12">
-                  No se encontraron clientes
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={7} className="p-0">
+                  {isSearching ? (
+                    <EmptyState
+                      icon={SearchX}
+                      title={`Sin resultados para “${debouncedSearch.trim()}”`}
+                      description="Busca por nombre completo o número de documento."
+                      action={<Button variant="outline" size="sm" onClick={() => setSearch('')}>Limpiar búsqueda</Button>}
+                    />
+                  ) : (
+                    <EmptyState
+                      icon={Contact}
+                      title="Aún no hay clientes"
+                      description="Registra clientes para venderles a crédito y llevar su saldo."
+                      action={
+                        <Button size="sm" onClick={openCreate}>
+                          <Plus />
+                          Nuevo cliente
+                        </Button>
+                      }
+                    />
+                  )}
                 </TableCell>
               </TableRow>
             )}
@@ -260,40 +287,49 @@ export default function CustomersListPage() {
                   className="cursor-pointer"
                   onClick={() => navigate(`/admin/customers/${customer.id}`)}
                 >
-                  <TableCell className="font-medium text-gray-900">{customer.fullName}</TableCell>
-                  <TableCell className="text-gray-500">{customer.documentId ?? '—'}</TableCell>
-                  <TableCell className="text-gray-500">{customer.phone ?? '—'}</TableCell>
-                  <TableCell className="tabular-nums">
+                  <TableCell>
+                    <Link
+                      to={`/admin/customers/${customer.id}`}
+                      onClick={(e) => e.stopPropagation()}
+                      className="rounded-sm font-medium text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {customer.fullName}
+                    </Link>
+                  </TableCell>
+                  <TableCell className="hidden text-muted-foreground md:table-cell">{customer.documentId ?? '—'}</TableCell>
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">{customer.phone ?? '—'}</TableCell>
+                  <TableCell className={cn('text-right font-medium', customer.currentBalance > 0 && 'text-destructive')}>
                     {currencyFormatter(customer.currentBalance)}
                   </TableCell>
-                  <TableCell className="tabular-nums">
+                  <TableCell className="hidden text-right text-muted-foreground sm:table-cell">
                     {customer.creditLimit != null ? currencyFormatter(customer.creditLimit) : 'Sin límite'}
                   </TableCell>
                   <TableCell>
-                    <Badge variant={customer.active ? 'default' : 'secondary'}>
+                    <Badge variant={customer.active ? 'success' : 'secondary'} dot>
                       {customer.active ? 'Activo' : 'Inactivo'}
                     </Badge>
                   </TableCell>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     {isAdmin && (
-                      <div className="flex items-center gap-1">
+                      <div className="flex items-center justify-end gap-1">
                         <Button
                           variant="ghost"
-                          size="icon"
+                          size="icon-sm"
+                          className="text-muted-foreground"
                           onClick={() => openEdit(customer)}
                           aria-label={`Editar ${customer.fullName}`}
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil />
                         </Button>
                         {customer.active && (
                           <Button
                             variant="ghost"
-                            size="icon"
-                            className="text-destructive hover:text-destructive"
+                            size="icon-sm"
+                            className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                             onClick={() => setDeactivateTarget(customer)}
                             aria-label={`Desactivar ${customer.fullName}`}
                           >
-                            <Ban className="h-4 w-4" />
+                            <Ban />
                           </Button>
                         )}
                       </div>
@@ -303,31 +339,17 @@ export default function CustomersListPage() {
               ))}
           </TableBody>
         </Table>
-      </div>
 
-      {data && data.content.length > 0 && (
-        <div className="flex items-center justify-between mt-4 text-sm text-gray-600">
-          <span>Página {data.number + 1} de {data.totalPages}</span>
-          <div className="flex gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={data.number === 0}
-              onClick={() => setPage((p) => p - 1)}
-            >
-              Anterior
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={data.number >= data.totalPages - 1}
-              onClick={() => setPage((p) => p + 1)}
-            >
-              Siguiente
-            </Button>
-          </div>
-        </div>
-      )}
+        {data && (
+          <Pagination
+            page={data.number}
+            totalPages={data.totalPages}
+            totalElements={data.totalElements}
+            itemLabel="clientes"
+            onPageChange={setPage}
+          />
+        )}
+      </Card>
 
       {dialogState.open && <CustomerDialog state={dialogState} onClose={closeDialog} />}
 
@@ -335,7 +357,7 @@ export default function CustomersListPage() {
         open={!!deactivateTarget}
         title="¿Desactivar cliente?"
         description="El cliente ya no podrá usarse en nuevas ventas a crédito. El historial de movimientos se conserva."
-        confirmLabel="Desactivar"
+        confirmLabel="Desactivar cliente"
         onConfirm={handleConfirmDeactivate}
         onCancel={() => setDeactivateTarget(null)}
       />

@@ -1,3 +1,4 @@
+import type { BadgeVariant } from '@/components/ui/badge'
 import type { SaleStatus } from '@/interfaces'
 
 export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {
@@ -7,11 +8,12 @@ export const SALE_STATUS_LABELS: Record<SaleStatus, string> = {
   RETURNED: 'Devuelta',
 }
 
-export const SALE_STATUS_COLORS: Record<SaleStatus, string> = {
-  DRAFT: 'bg-yellow-100 text-yellow-800',
-  COMPLETED: 'bg-green-100 text-green-800',
-  CANCELLED: 'bg-gray-100 text-gray-600',
-  RETURNED: 'bg-red-100 text-red-800',
+/** Variante de Badge por estado: borrador pendiente (aviso), completada (éxito)… */
+export const SALE_STATUS_VARIANT: Record<SaleStatus, BadgeVariant> = {
+  DRAFT: 'warning',
+  COMPLETED: 'success',
+  CANCELLED: 'secondary',
+  RETURNED: 'destructive',
 }
 
 export const PAYMENT_LABELS: Record<string, string> = {
@@ -21,12 +23,6 @@ export const PAYMENT_LABELS: Record<string, string> = {
   MIXED: 'Mixto',
 }
 
-export const PAYMENT_COLORS: Record<string, string> = {
-  CASH: 'bg-green-100 text-green-800',
-  CARD: 'bg-blue-100 text-blue-800',
-  TRANSFER: 'bg-purple-100 text-purple-800',
-  MIXED: 'bg-orange-100 text-orange-800',
-}
 
 export const SALE_STATUS_FILTER_OPTIONS: { value: SaleStatus | ''; label: string }[] = [
   { value: '', label: 'Todos' },

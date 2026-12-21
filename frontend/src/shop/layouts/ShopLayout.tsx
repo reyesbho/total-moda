@@ -36,11 +36,12 @@ const SearchForm: React.FC<SearchFormProps> = ({ className, inputClassName, onSe
 
   return (
     <form onSubmit={handleSubmit} className={cn('relative', className)} role="search">
-      <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
+      <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
       <Input
         name="search"
         type="search"
-        placeholder="Buscar..."
+        enterKeyHint="search"
+        placeholder="Buscar prendas…"
         className={cn('h-9 pl-9', inputClassName)}
         aria-label="Buscar productos"
       />
@@ -59,8 +60,8 @@ const Header: React.FC = () => {
   const canAccessAdmin = isAuthenticated && (user?.role === 'ADMIN' || user?.role === 'CAJERO')
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b backdrop-blur bg-slate-50/95">
-      <div className="h-16 container mx-auto px-4 lg:px-8 flex items-center justify-between gap-2">
+    <header className="sticky top-0 z-50 w-full border-b bg-background/90 backdrop-blur-md supports-[backdrop-filter]:bg-background/75">
+      <div className="shop-container flex h-16 items-center justify-between gap-2">
         <Button
           variant="ghost"
           size="icon"
@@ -74,21 +75,24 @@ const Header: React.FC = () => {
 
         <Link
           to="/"
-          className="font-montserrat text-xl font-bold tracking-tight hover:opacity-80 transition-opacity"
+          className="rounded-md font-montserrat text-xl font-bold tracking-tight transition-opacity hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           TotalModa
         </Link>
 
-        <nav className="hidden md:flex space-x-8" aria-label="Navegación principal">
+        <nav className="hidden h-full md:flex md:gap-8" aria-label="Navegación principal">
           {NAV_LINKS.map((link) => (
             <NavLink
               key={link.to}
               to={link.to}
               end={link.end}
               className={({ isActive }) =>
-                `text-sm font-medium transition-colors hover:text-foreground/80 ${
-                  isActive ? 'underline underline-offset-4' : 'text-foreground/60'
-                }`
+                cn(
+                  'relative flex h-full items-center text-sm font-medium transition-colors',
+                  'focus-visible:outline-none focus-visible:after:bg-ring',
+                  'after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full',
+                  isActive ? 'text-foreground after:bg-brand' : 'text-muted-foreground hover:text-foreground'
+                )
               }
             >
               {link.label}
@@ -97,23 +101,23 @@ const Header: React.FC = () => {
         </nav>
 
         <div className="flex items-center gap-3">
-          <SearchForm className="hidden md:block" inputClassName="w-56 lg:w-64" />
+          <SearchForm className="hidden md:block" inputClassName="w-56 lg:w-72" />
 
-          <div className="hidden md:flex items-center gap-3">
+          <div className="hidden items-center gap-2 md:flex">
             {!isAuthenticated && (
-              <Button size="sm" asChild>
+              <Button size="sm" variant="ghost" asChild>
                 <Link to="/auth/login">Ingresar</Link>
               </Button>
             )}
 
             {canAccessAdmin && (
-              <Button size="sm" variant="destructive" asChild>
-                <Link to="/admin">Admin</Link>
+              <Button size="sm" variant="outline" asChild>
+                <Link to="/admin">Ir al panel</Link>
               </Button>
             )}
 
             {isAuthenticated && (
-              <Button size="sm" variant="outline" onClick={logout}>
+              <Button size="sm" variant="ghost" onClick={logout}>
                 Salir
               </Button>
             )}
@@ -153,7 +157,7 @@ const Header: React.FC = () => {
                 className={({ isActive }) =>
                   cn(
                     'rounded-md px-3 py-3 text-base font-medium transition-colors hover:bg-muted',
-                    isActive ? 'bg-muted text-foreground' : 'text-foreground/70'
+                    isActive ? 'bg-muted text-foreground' : 'text-muted-foreground'
                   )
                 }
               >
@@ -164,13 +168,13 @@ const Header: React.FC = () => {
 
           <div className="flex flex-col gap-2 border-t pt-6">
             {!isAuthenticated && (
-              <Button asChild onClick={closeMenu}>
+              <Button variant="outline" asChild onClick={closeMenu}>
                 <Link to="/auth/login">Ingresar</Link>
               </Button>
             )}
             {canAccessAdmin && (
-              <Button variant="destructive" asChild onClick={closeMenu}>
-                <Link to="/admin">Admin</Link>
+              <Button variant="outline" asChild onClick={closeMenu}>
+                <Link to="/admin">Ir al panel</Link>
               </Button>
             )}
             {isAuthenticated && (
@@ -197,88 +201,87 @@ const Footer: React.FC = () => {
   const whatsappHref = whatsappLink('Hola, tengo una pregunta sobre la tienda.')
   const hasStoreInfo = Boolean(STORE_INFO.address || STORE_INFO.hours || whatsappHref)
 
+  const linkClass =
+    'rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+
   return (
-  <footer className="border-t py-12 px-4 mt-16">
-    <div className="container mx-auto grid grid-cols-1 md:grid-cols-3 gap-8">
-      <div>
-        <p className="font-montserrat font-bold text-base">{STORE_INFO.name}</p>
-        <p className="text-sm text-muted-foreground mt-2">Tu tienda de moda favorita</p>
-      </div>
-
-      <div>
-        <p className="text-sm font-medium mb-3">Navegación</p>
-        <ul className="space-y-2">
-          <li>
-            <Link to="/" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              Inicio
-            </Link>
-          </li>
-          <li>
-            <Link to="/products" className="text-sm text-muted-foreground hover:text-foreground transition-colors">
-              Catálogo
-            </Link>
-          </li>
-        </ul>
-      </div>
-
-      {hasStoreInfo && (
+    <footer className="mt-20 border-t bg-canvas">
+      <div className="shop-container grid grid-cols-1 gap-10 py-12 sm:grid-cols-2 md:grid-cols-[1.5fr_1fr_1.5fr]">
         <div>
-          <p className="text-sm font-medium mb-3">Visítanos</p>
-          <ul className="space-y-3 text-sm text-muted-foreground">
-            {STORE_INFO.address && (
-              <li className="flex gap-2">
-                <MapPin className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
-                {STORE_INFO.mapsUrl ? (
-                  <a
-                    href={STORE_INFO.mapsUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
-                  >
-                    {STORE_INFO.address}
-                  </a>
-                ) : (
-                  <span>{STORE_INFO.address}</span>
-                )}
-              </li>
-            )}
-            {STORE_INFO.hours && (
-              <li className="flex gap-2">
-                <Clock className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
-                <span>{STORE_INFO.hours}</span>
-              </li>
-            )}
-            {whatsappHref && (
-              <li className="flex gap-2">
-                <MessageCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
-                <a
-                  href={whatsappHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-foreground transition-colors underline-offset-4 hover:underline"
-                >
-                  WhatsApp
-                </a>
-              </li>
-            )}
-          </ul>
+          <p className="font-montserrat text-base font-bold">{STORE_INFO.name}</p>
+          <p className="mt-2 max-w-xs text-sm text-muted-foreground">
+            Consulta el catálogo en línea y pruébate la ropa en la tienda.
+          </p>
         </div>
-      )}
-    </div>
 
-    <div className="container mx-auto border-t mt-8 pt-8 text-center text-sm text-muted-foreground">
-      © {new Date().getFullYear()} {STORE_INFO.name}. Todos los derechos reservados.
-    </div>
-  </footer>
+        <nav aria-label="Enlaces del pie de página">
+          <p className="mb-3 text-sm font-medium">Navegación</p>
+          <ul className="space-y-2 text-sm">
+            <li>
+              <Link to="/" className={linkClass}>Inicio</Link>
+            </li>
+            <li>
+              <Link to="/products" className={linkClass}>Catálogo</Link>
+            </li>
+          </ul>
+        </nav>
+
+        {hasStoreInfo && (
+          <div>
+            <p className="mb-3 text-sm font-medium">Visítanos</p>
+            <ul className="space-y-3 text-sm text-muted-foreground">
+              {STORE_INFO.address && (
+                <li className="flex gap-2.5">
+                  <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  {STORE_INFO.mapsUrl ? (
+                    <a href={STORE_INFO.mapsUrl} target="_blank" rel="noopener noreferrer" className={cn(linkClass, 'underline-offset-4 hover:underline')}>
+                      {STORE_INFO.address}
+                    </a>
+                  ) : (
+                    <span>{STORE_INFO.address}</span>
+                  )}
+                </li>
+              )}
+              {STORE_INFO.hours && (
+                <li className="flex gap-2.5">
+                  <Clock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <span>{STORE_INFO.hours}</span>
+                </li>
+              )}
+              {whatsappHref && (
+                <li className="flex gap-2.5">
+                  <MessageCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                  <a href={whatsappHref} target="_blank" rel="noopener noreferrer" className={cn(linkClass, 'underline-offset-4 hover:underline')}>
+                    Escríbenos por WhatsApp
+                  </a>
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <div className="shop-container">
+        <p className="border-t py-6 text-[13px] text-muted-foreground">
+          © {new Date().getFullYear()} {STORE_INFO.name}. Todos los derechos reservados.
+        </p>
+      </div>
+    </footer>
   )
 }
 
 // ─── Layout ────────────────────────────────────────────────────────────────
 
 const ShopLayout: React.FC = () => (
-  <div className="min-h-screen bg-background">
+  <div className="flex min-h-svh flex-col bg-background">
+    <a
+      href="#main-content"
+      className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[70] focus:rounded-md focus:bg-card focus:px-3 focus:py-2 focus:text-sm focus:font-medium focus:shadow-lg focus:ring-2 focus:ring-ring"
+    >
+      Saltar al contenido
+    </a>
     <Header />
-    <main>
+    <main id="main-content" tabIndex={-1} className="flex-1 focus:outline-none">
       <Outlet />
     </main>
     <Footer />

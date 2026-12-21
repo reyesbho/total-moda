@@ -1,7 +1,5 @@
-import { useNavigate } from 'react-router-dom'
-import { Package } from 'lucide-react'
-import { Card } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { Link } from 'react-router-dom'
+import { Shirt } from 'lucide-react'
 import PriceTag, { DiscountBadge } from '@/shop/components/PriceTag'
 import type { ProductSummary } from '@/interfaces'
 
@@ -9,56 +7,38 @@ interface ProductCardProps {
   product: ProductSummary
 }
 
-const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
-  const navigate = useNavigate()
+/** Tarjeta del catálogo: toda la tarjeta es un enlace al detalle (se puede abrir en otra pestaña). */
+const ProductCard: React.FC<ProductCardProps> = ({ product }) => (
+  <Link
+    to={`/products/${product.id}`}
+    className="group block rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4"
+  >
+    <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-xl bg-muted">
+      {product.discount && (
+        <DiscountBadge discount={product.discount} className="absolute left-2.5 top-2.5 z-10" />
+      )}
+      {product.primaryImageUrl ? (
+        <img
+          src={product.primaryImageUrl}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+        />
+      ) : (
+        <Shirt className="size-10 text-muted-foreground/60" strokeWidth={1} aria-hidden="true" />
+      )}
+    </div>
 
-  const handleNavigate = () => {
-    navigate(`/products/${product.id}`)
-  }
-
-  return (
-    <Card
-      className="border-0 shadow-none group cursor-pointer"
-      onClick={handleNavigate}
-      role="button"
-      tabIndex={0}
-      onKeyDown={(e) => e.key === 'Enter' && handleNavigate()}
-      aria-label={`Ver producto ${product.name}`}
-    >
-      <div className="relative aspect-square overflow-hidden rounded-lg bg-muted flex items-center justify-center">
-        {product.discount && (
-          <DiscountBadge discount={product.discount} className="absolute left-2 top-2 z-10" />
-        )}
-        {product.primaryImageUrl ? (
-          <img
-            src={product.primaryImageUrl}
-            alt={product.name}
-            className="object-cover w-full h-full group-hover:scale-105 transition-transform duration-300"
-          />
-        ) : (
-          <Package className="h-12 w-12 text-muted-foreground group-hover:scale-105 transition-transform duration-300" strokeWidth={1} />
-        )}
-      </div>
-
-      <div className="pt-3 px-1 pb-2 space-y-1">
-        <h3 className="font-medium text-sm tracking-tight truncate">{product.name}</h3>
-        <p className="text-xs uppercase text-muted-foreground">{product.subcategoryName}</p>
-        <div className="flex justify-between items-center">
-          <PriceTag price={product.basePrice} finalPrice={product.finalPrice} />
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-8 opacity-0 group-hover:opacity-100 transition-opacity duration-300 hover:bg-primary hover:text-primary-foreground"
-            tabIndex={-1}
-            aria-hidden="true"
-          >
-            Ver
-          </Button>
-        </div>
-      </div>
-    </Card>
-  )
-}
+    <div className="space-y-1 px-0.5 pt-3">
+      <p className="text-[13px] text-muted-foreground">{product.subcategoryName}</p>
+      <h3 className="line-clamp-2 text-sm font-medium leading-snug text-foreground group-hover:underline group-hover:decoration-border group-hover:underline-offset-4">
+        {product.name}
+      </h3>
+      <PriceTag price={product.basePrice} finalPrice={product.finalPrice} className="pt-0.5" />
+    </div>
+  </Link>
+)
 
 ProductCard.displayName = 'ProductCard'
 

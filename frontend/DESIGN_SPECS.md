@@ -1,385 +1,93 @@
-# Design Specifications — TotalModa Shop
+# Sistema de diseño — TotalModa
 
-## Stack de diseño
+Fuente de verdad: `src/index.css` (tokens) y `src/components/ui` + `src/components/custom` (componentes).
+Este documento explica las decisiones; si algo no coincide con el código, manda el código.
 
-- **Tailwind CSS v4** vía plugin `@tailwindcss/vite` (sin archivo `tailwind.config`)
-- **Radix UI** como base de componentes (`@radix-ui/*`)
-- **shadcn/ui** como capa de estilo sobre Radix (patrón CVA + `cn()`)
-- **lucide-react** para todos los íconos
-- **sonner** para toasts/notificaciones
+## Dirección
 
----
+- **Panel (admin):** herramienta de trabajo diario para caja e inventario. Neutro, denso pero legible, sin decoración. La información se jerarquiza con tipografía y espacio, no con color.
+- **Tienda (pública):** catálogo para consultar tallas y disponibilidad antes de ir a la tienda física. Fotografía protagonista, texto sobrio.
+- **Un solo acento:** carmín de grana cochinilla (`--brand`). Se usa para marca, foco, descuentos y el indicador de navegación activa. Las acciones principales usan **tinta** (`--primary`), no el carmín, para que el acento conserve su significado.
 
-## Tokens de color (CSS Variables — modo claro)
+## Stack
 
-Definidos en `index.css` con `oklch`. Equivalentes aproximados en hex para referencia:
+Tailwind CSS v4 (`@theme` en `index.css`, sin `tailwind.config`), primitivas estilo shadcn (CVA + `cn()`), Radix (label, slot, checkbox, radio-group, separator), lucide-react, sonner. Sin modo oscuro (no se usaba en ninguna pantalla).
 
-| Token | Valor oklch | Equivalente |
+## Color
+
+Todos los valores en `oklch`. Contrastes medidos sobre blanco / sobre `canvas`.
+
+| Token | Uso | Contraste |
 |---|---|---|
-| `--background` | `oklch(1 0 0)` | `#ffffff` |
-| `--foreground` | `oklch(0.145 0 0)` | `#111111` |
-| `--primary` | `oklch(0.205 0 0)` | `#1a1a1a` (negro casi puro) |
-| `--primary-foreground` | `oklch(0.985 0 0)` | `#fafafa` |
-| `--secondary` | `oklch(0.97 0 0)` | `#f7f7f7` |
-| `--muted` | `oklch(0.97 0 0)` | `#f7f7f7` |
-| `--muted-foreground` | `oklch(0.556 0 0)` | `#737373` |
-| `--border` | `oklch(0.922 0 0)` | `#e5e5e5` |
-| `--destructive` | `oklch(0.577 0.245 27.325)` | rojo |
-| `--ring` | `oklch(0.708 0 0)` | `#b0b0b0` |
+| `background` / `card` | Superficies (blanco) | — |
+| `canvas` | Fondo del panel, cabeceras de tabla, pie de la tienda | — |
+| `foreground` / `primary` | Texto y botón principal (tinta) | 17.7:1 |
+| `muted-foreground` | Texto secundario, metadatos | 6.0:1 / 5.7:1 |
+| `border` | Separadores y contorno de tarjetas (decorativo) | 1.3:1 |
+| `input` | Borde de controles de formulario (WCAG 1.4.11) | 3.4:1 / 3.2:1 |
+| `brand` (= `ring`) | Marca, anillo de foco, precios rebajados | 6.7:1 |
+| `destructive` | Errores y acciones destructivas | 5.9:1 |
+| `success` / `warning` / `info` | Estados | ≥ 6.2:1 |
+| `*-soft` | Fondo de badges y avisos del mismo tono | texto del tono sobre su soft ≥ 5.3:1 |
 
-**El sistema de color es completamente acromático (grises + negro/blanco).** Los únicos colores saturados son utilitarios de Tailwind usados directamente en clases (`blue-500`, `green-500`, etc.) dentro del panel de admin.
-
-### CSS Variables completas (pegar en `index.css`)
-
-```css
-@import "tailwindcss";
-@import "tw-animate-css";
-
-@custom-variant dark (&:is(.dark *));
-
-@theme inline {
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
-  --radius-2xl: calc(var(--radius) + 8px);
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
-  --color-muted: var(--muted);
-  --color-muted-foreground: var(--muted-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-border: var(--border);
-  --color-input: var(--input);
-  --color-ring: var(--ring);
-}
-
-:root {
-  --radius: 0.625rem;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-}
-
-.dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-}
-
-@layer base {
-  * { @apply border-border outline-ring/50; }
-  body { @apply bg-background text-foreground; }
-}
-
-@theme {
-  --font-montserrat: 'Montserrat Alternates', sans-serif;
-}
-```
-
----
+Reglas:
+- No usar colores de la paleta de Tailwind (`green-600`, `amber-500`…) para estados: usar los tokens semánticos.
+- El color nunca es el único indicador: los badges de estado llevan texto y los de existencias un punto + texto.
+- Excepción documentada: el botón "Preguntar por WhatsApp" usa `#15803d` (blanco encima 5.0:1) por reconocimiento de marca.
 
 ## Tipografía
 
-| Fuente | Uso | Clase Tailwind |
-|---|---|---|
-| **Montserrat Alternates** | Logo, hero title (`h1`) | `font-montserrat` |
-| System sans-serif | Todos los demás textos | (herencia) |
-
-> Cargar desde Google Fonts: `Montserrat+Alternates:wght@400;500;600;700`
-
-### Escala tipográfica en uso
-
-| Elemento | Clases |
+| Familia | Uso |
 |---|---|
-| Hero / Jumbotron | `text-4xl lg:text-5xl font-montserrat tracking-tight` |
-| Título de sección | `text-3xl font-light` |
-| Subtítulo hero | `text-xl text-muted-foreground` |
-| Título de card (admin) | `text-xl font-semibold text-slate-800` |
-| Precio producto | `font-semibold text-lg` |
-| Nombre producto | `font-medium text-sm tracking-tight` |
-| Categoría / meta | `text-xs text-muted-foreground uppercase` |
-| Footer nav items | `text-sm text-muted-foreground` |
+| Geist | Toda la interfaz |
+| Geist Mono | SKU, códigos de barras, folios |
+| Montserrat Alternates | Solo el logotipo `TotalModa` (identidad existente) |
 
----
+Escala: título de página 22px semibold (`PageHeader`), título de tarjeta 15px semibold, cuerpo 14px, etiquetas 13px medium, metadatos 12–13px. En la tienda los titulares suben a 28–36px (catálogo/detalle) y hasta 60px en el hero. Mayúsculas sostenidas no se usan en etiquetas. Las tablas usan cifras tabulares.
 
-## Border Radius
+## Forma y elevación
 
-Sistema derivado de `--radius: 0.625rem` (10px):
+Radio base 8px (`--radius`); controles `rounded-md`, tarjetas `rounded-xl`. Sombras: `shadow-xs` en tarjetas, `shadow-lg` en diálogos y hojas.
 
-| Clase | Valor |
+## Componentes base (`components/ui`)
+
+| Componente | Notas |
 |---|---|
-| `rounded-sm` | 6px |
-| `rounded-md` | 8px |
-| `rounded-lg` | 10px |
-| `rounded-xl` | 14px |
-| `rounded-2xl` | 18px |
-| `rounded-full` | 9999px (píldoras, avatares) |
+| `Button` | Variantes `default` (tinta), `brand`, `destructive`, `outline`, `secondary`, `ghost`, `link`. Tamaños `sm` 32px, `default` 36px, `lg` 44px, `icon` 36px, `icon-sm` 32px. Los SVG se dimensionan solos. |
+| `Badge` | `<span>`; variantes `default`, `secondary`, `outline`, `brand`, `success`, `warning`, `info`, `destructive`; prop `dot`. |
+| `Card` | `CardTitle` es un `h2`. `CardHeader` admite acciones a la derecha. |
+| `Input` / `Textarea` / `Select` | Comparten `controlClasses` (borde `input`, foco con anillo carmín, `aria-invalid` en rojo). `Select` es nativo; `containerClassName` controla el ancho del contenedor. |
+| `Dialog` | Sin portal (la impresión de etiquetas oculta `#root`). `aria-labelledby/-describedby` automáticos, trampa de foco, Esc, bloqueo de scroll, devuelve el foco. Hoja inferior en móvil. Enfoca `[data-autofocus]` o el primer campo. |
+| `Sheet` | Menú lateral móvil; misma gestión de foco que `Dialog` (sin enfocar campos para no abrir el teclado). |
+| `Switch` | Reenvía `aria-label`. |
+| `Table` | Cabecera sobre `canvas`, filas con hover, celdas `px-4 py-3`. |
 
----
+La gestión de foco compartida vive en `src/lib/use-modal-behavior.ts`.
 
-## Componentes
+## Componentes compartidos (`components/custom`)
 
-### Button
+| Componente | Uso |
+|---|---|
+| `PageHeader` | Título (h1), descripción, badge, acciones y botón de volver. Toda página del panel empieza con él. |
+| `EmptyState` | Vacío, sin resultados o error (`tone="error"` → `role=alert`). Siempre dice qué hacer después. |
+| `Pagination` | Paginación de tablas del panel (página base 0). |
+| `SearchInput` | Campo de búsqueda con ícono. |
+| `StatCard` | Indicadores del dashboard y del detalle de cliente. |
+| `FieldError` | Error de campo con `role=alert`; enlazar con `aria-describedby`. |
+| `BrandMark` | Monograma "TM" + logotipo. |
+| `ConfirmDialog` | Confirmaciones; el foco inicial va a "Cancelar". Acepta `isPending`. |
 
-6 variantes × 6 tamaños. Las más usadas:
-
-| Variante | Aspecto | Uso típico |
-|---|---|---|
-| `default` | Fondo negro, texto blanco | CTA principal |
-| `outline` | Borde + fondo blanco, hover gris | Acciones secundarias |
-| `ghost` | Sin borde ni fondo, hover gris | Íconos de navegación |
-| `destructive` | Rojo | Acciones peligrosas (admin) |
-
-| Tamaño | Alto | Uso |
-|---|---|---|
-| `sm` | `h-8` | Header, filtros, tablas |
-| `default` | `h-9` | Formularios |
-| `lg` | `h-10` | CTAs prominentes |
-| `icon` | `size-9` | Botones de un solo ícono |
-
-### Card (shadcn)
-
-```
-bg-card text-card-foreground rounded-xl border py-6 shadow-sm
-```
-
-La `ProductCard` deshabilita borde y sombra (`border-0 shadow-none`) y los reemplaza con hover de imagen.
-
-### Input
-
-```
-border border-slate-300 rounded-lg px-4 py-3
-focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all duration-200
-```
-
-Estado de error: `border-red-500`.
-
----
+Mapeos de estado → variante de badge: `SALE_STATUS_VARIANT` (`constants/sale-status.ts`), `CREDIT_MOVEMENT_VARIANT` (`constants/customer.ts`); nombres de rol en `ROLE_LABELS` (`constants/roles.ts`).
 
 ## Layouts
 
-### ShopLayout
+- **AdminLayout:** barra lateral de 240px colapsable a 64px (estado en `localStorage`, clave `tm.admin.sidebar-collapsed`); por debajo de `lg` se sustituye por un `Sheet`. Enlace "Saltar al contenido", scroll al inicio en cada navegación, contenido con ancho máximo de 1400px sobre `canvas`.
+- **ShopLayout:** cabecera fija translúcida, contenido en `shop-container` (máx. 1280px, márgenes 16/24/32px), pie sobre `canvas`.
+- **AuthLayout:** formulario a la izquierda; panel carmín con el logotipo a partir de `lg`.
 
-```
-min-h-screen bg-background
-  ├── Header  (sticky top-0 z-50, h-16)
-  ├── <Outlet>
-  └── Footer  (border-t py-12 mt-16)
-```
+## Patrones
 
-Todos los contenedores internos: `container mx-auto px-4 lg:px-8`.
-
-### Header (tienda)
-
-```
-sticky top-0 z-50 w-full border-b backdrop-blur bg-slate-50
-  └── h-16 flex items-center justify-between
-        ├── Logo
-        ├── Nav desktop  (hidden md:flex space-x-8)
-        │     text-sm font-medium | activo: underline underline-offset-4
-        └── Acciones
-              Search input (w-64 h-9 pl-9, ícono Search absoluto)
-              Button Login/Logout  variant="default" size="sm"
-              Button Admin         variant="destructive" size="sm"
-```
-
-### Página de listado (tienda)
-
-```
-Jumbotron   (py-2 bg-muted/30, texto centrado)
-ProductsGrid
-  ├── Toolbar: título + contador + toggle grid/list + botón filtros mobile
-  └── flex gap-8
-        ├── FilterSidebar  (w-64, hidden lg:block)
-        └── Grid: grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6
-```
-
-### ProductCard
-
-```
-Card (border-0 shadow-none, hover escala imagen)
-  └── aspect-square overflow-hidden rounded-lg bg-muted
-        img: object-cover | hover:scale-105 duration-300
-  └── pt-6 px-4 pb-4 space-y-3
-        ├── h3: font-medium text-sm tracking-tight
-        ├── p:  text-xs uppercase text-muted-foreground
-        └── flex justify-between
-              precio: font-semibold text-lg
-              Button "Agregar": opacity-0 → group-hover:opacity-100 duration-300
-                variant="outline" size="sm" h-8
-                hover:bg-primary hover:text-primary-foreground
-```
-
-### FilterSidebar
-
-```
-w-64 space-y-6
-  ├── Tallas: grid grid-cols-3 gap-2
-  │     activo: variant="default" / inactivo: variant="outline"  size="sm" h-8
-  ├── <Separator />
-  └── Precio: RadioGroup space-y-3
-        RadioGroupItem (Radix) + Label text-sm cursor-pointer
-```
-
-Rangos de precio: `any` | `0-50` | `50-100` | `100-200` | `200+`
-
-### AuthLayout
-
-```
-flex min-h-svh items-center justify-center bg-muted p-6 md:p-10
-  └── w-full max-w-sm md:max-w-3xl
-```
-
-### LoginPage
-
-```
-Card overflow-hidden p-0
-  └── CardContent grid p-0 md:grid-cols-2
-        ├── form p-6 md:p-8
-        │     Logo + "Ingresar"
-        │     Label + Input (email, password)
-        │     Button w-full "Ingresar"
-        │     Divider "o continua con"
-        │     3 botones OAuth outline (Apple, Google, Meta)
-        │     Link "¿No tienes cuenta?"
-        └── div bg-muted hidden md:block  ← imagen decorativa
-```
-
-### AdminLayout
-
-```
-bg-gray-50 flex
-  ├── AdminSidebar  (bg-white border-r, toggle w-64 ↔ w-18, transition-all duration-300)
-  └── flex-1 flex-col
-        ├── AdminHeader  (bg-white border-b h-18)
-        └── main p-6
-```
-
-### AdminSidebar
-
-```
-Ítem activo:   bg-blue-50 text-blue-600 border-r-2 border-blue-600
-Ítem inactivo: text-gray-600 hover:bg-gray-50 hover:text-gray-900
-Avatar:        w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-purple-600
-```
-
-### AdminHeader
-
-```
-bg-white border-b border-gray-200 px-6 py-4 h-18
-  ├── Search: w-full max-w-md, pl-10, border rounded-lg, focus:ring-2 focus:ring-blue-500
-  └── Acciones: íconos Bell/MessageSquare/Settings (p-2 rounded-lg hover:bg-gray-100)
-               Avatar: w-8 h-8 rounded-full from-blue-500 to-purple-600
-```
-
-### Dashboard — StatCards
-
-```
-bg-white p-6 rounded-xl shadow-sm border border-gray-200 hover:shadow-md transition-shadow
-  ├── título:  text-sm font-medium text-gray-600
-  ├── valor:   text-3xl font-bold text-gray-900
-  ├── badge:   rounded-full text-xs px-2 py-1
-  │     positivo → text-green-600 bg-green-50
-  │     negativo → text-red-600   bg-red-50
-  └── ícono:   p-3 rounded-lg bg-{color}-500, text-white, size={24}
-```
-
-Colores de ícono: `bg-blue-500` · `bg-green-500` · `bg-purple-500` · `bg-orange-500`
-
-### Formulario de producto (Admin)
-
-Layout `lg:grid-cols-3`:
-
-- **Columnas 1-2 (main):** Información básica · Tallas · Tags
-- **Columna 3 (sidebar):** Imágenes (drag & drop) · Estado/inventario
-
-Cada sección: `bg-white rounded-xl shadow-lg border border-slate-200 p-6`
-
-Badge de inventario dinámico:
-
-```
-stock > 5     → bg-green-100  text-green-800   "En stock"
-0 < stock ≤ 5 → bg-yellow-100 text-yellow-800  "Bajo stock"
-stock = 0     → bg-red-100    text-red-800     "Sin stock"
-```
-
-### Footer (tienda)
-
-```
-border-t py-12 px-4 mt-16
-  └── grid grid-cols-1 md:grid-cols-4 gap-8
-        col 1: Logo + descripción (text-sm text-muted-foreground)
-        cols 2-4: Listas de links
-                  título: font-medium mb-4
-                  items:  text-sm text-muted-foreground hover:text-foreground
-  border-t mt-8 pt-8 text-center text-sm text-muted-foreground  ← copyright
-```
-
----
-
-## Utilidades clave
-
-| Utilidad | Descripción |
-|---|---|
-| `cn()` | `clsx` + `tailwind-merge` — fusión condicional de clases |
-| `currencyFormater(n)` | `toLocaleString('es-MX', { style:'currency', currency:'MXN' })` |
-| Íconos | Todos de `lucide-react` |
-| Toasts | `sonner` — `toast.success(msg)` / `toast.error(msg, { position:'top-right' })` |
-
----
-
-## Dependencias necesarias
-
-```json
-{
-  "@radix-ui/react-checkbox": "^1.x",
-  "@radix-ui/react-label": "^2.x",
-  "@radix-ui/react-radio-group": "^1.x",
-  "@radix-ui/react-separator": "^1.x",
-  "@radix-ui/react-slot": "^1.x",
-  "@tailwindcss/vite": "^4.x",
-  "class-variance-authority": "^0.7.x",
-  "clsx": "^2.x",
-  "lucide-react": "^0.5x",
-  "sonner": "^2.x",
-  "tailwind-merge": "^3.x",
-  "tailwindcss": "^4.x",
-  "tw-animate-css": "^1.x"
-}
-```
+- **Formularios:** etiqueta siempre visible, error bajo el campo con `FieldError`, botón de guardar con estado "Guardando…" y spinner.
+- **Tablas:** columnas secundarias ocultas en móvil (`hidden md:table-cell`), acciones con `aria-label` que incluye el nombre del registro, encabezado "Acciones" solo para lectores de pantalla.
+- **Textos:** frases en tono directo y en minúscula inicial ("Nueva venta", no "NUEVA VENTA"); los vacíos y errores indican la siguiente acción.
+- **Movimiento:** solo en respuesta a acciones (abrir diálogos y hojas). Respeta `prefers-reduced-motion`.

@@ -101,16 +101,16 @@ export function ImageDropzone({
   return (
     <div className="space-y-3">
       {hasThumbnails && (
-        <div className="flex flex-wrap gap-2">
+        <ul className="grid grid-cols-3 gap-2" aria-label="Imágenes del producto">
           {savedImages.map((img) => (
-            <div key={img.id} className="relative w-20 h-20 shrink-0">
+            <li key={img.id} className="group relative aspect-square">
               <img
                 src={img.imageUrl}
-                alt="Imagen guardada"
-                className="w-full h-full object-cover rounded-lg border border-gray-200"
+                alt={img.primary ? 'Imagen principal' : 'Imagen del producto'}
+                className="size-full rounded-lg border object-cover"
               />
               {img.primary && (
-                <Badge className="absolute bottom-0.5 left-0.5 text-[10px] px-1 py-0 bg-blue-500 hover:bg-blue-500">
+                <Badge variant="default" className="absolute bottom-1 left-1 px-1.5 text-[11px]">
                   Principal
                 </Badge>
               )}
@@ -118,22 +118,22 @@ export function ImageDropzone({
                 type="button"
                 aria-label="Eliminar imagen"
                 onClick={() => onDeleteSaved?.(img.id)}
-                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center hover:bg-red-50 hover:border-red-300 transition-colors"
+                className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow-sm transition-colors hover:border-destructive/30 hover:bg-destructive-soft hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="h-3 w-3 text-gray-500 hover:text-red-500" />
+                <X className="size-3.5" />
               </button>
-            </div>
+            </li>
           ))}
 
           {pendingFiles.map((img) => (
-            <div key={img._tempId} className="relative w-20 h-20 shrink-0">
+            <li key={img._tempId} className="group relative aspect-square">
               <img
                 src={img.previewUrl}
                 alt="Vista previa"
-                className="w-full h-full object-cover rounded-lg border border-gray-200"
+                className="size-full rounded-lg border object-cover"
               />
               {img.primary && (
-                <Badge className="absolute bottom-0.5 left-0.5 text-[10px] px-1 py-0 bg-blue-500 hover:bg-blue-500">
+                <Badge variant="default" className="absolute bottom-1 left-1 px-1.5 text-[11px]">
                   Principal
                 </Badge>
               )}
@@ -141,40 +141,46 @@ export function ImageDropzone({
                 type="button"
                 aria-label="Quitar imagen"
                 onClick={() => onRemovePending?.(img._tempId)}
-                className="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center hover:bg-red-50 hover:border-red-300 transition-colors"
+                className="absolute right-1 top-1 flex size-6 items-center justify-center rounded-full border bg-card/95 text-muted-foreground shadow-sm transition-colors hover:border-destructive/30 hover:bg-destructive-soft hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <X className="h-3 w-3 text-gray-500 hover:text-red-500" />
+                <X className="size-3.5" />
               </button>
-            </div>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       <div
         role="button"
         tabIndex={0}
-        aria-label="Área de carga de imágenes"
+        aria-label="Agregar imágenes: arrastra archivos o pulsa para elegirlos"
+        aria-busy={isUploading || undefined}
         onClick={handleClick}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') handleClick() }}
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
         className={cn(
-          'relative flex flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed p-6 cursor-pointer transition-colors',
+          'relative flex cursor-pointer flex-col items-center justify-center gap-2 rounded-lg border border-dashed p-6 transition-colors',
+          'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
           isDragOver
-            ? 'border-blue-400 bg-blue-50'
-            : 'border-gray-200 bg-gray-50 hover:bg-blue-50 hover:border-blue-300'
+            ? 'border-brand bg-brand-soft'
+            : 'border-input bg-canvas hover:border-foreground/40 hover:bg-muted'
         )}
       >
         {isUploading ? (
-          <Loader2 className="h-6 w-6 text-blue-500 animate-spin" />
+          <Loader2 className="size-5 animate-spin text-muted-foreground" />
         ) : (
-          <Upload className="h-6 w-6 text-gray-400" />
+          <Upload className="size-5 text-muted-foreground" aria-hidden="true" />
         )}
-        <p className="text-sm text-gray-500 text-center">
-          {isUploading
-            ? 'Subiendo imagen...'
-            : 'Arrastra imágenes aquí o haz clic para seleccionar'}
+        <p className="text-center text-sm text-muted-foreground">
+          {isUploading ? (
+            'Subiendo imagen…'
+          ) : (
+            <>
+              <span className="font-medium text-foreground">Elige imágenes</span> o arrástralas aquí
+            </>
+          )}
         </p>
         <input
           ref={inputRef}
@@ -186,7 +192,7 @@ export function ImageDropzone({
         />
       </div>
 
-      <p className="text-xs text-gray-400">JPEG, PNG, WEBP, ICO — máx. 5 MB</p>
+      <p className="text-xs text-muted-foreground">JPEG, PNG, WEBP o ICO, hasta 5 MB cada una.</p>
     </div>
   )
 }

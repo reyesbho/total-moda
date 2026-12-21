@@ -1,7 +1,9 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { AlertCircle, ChevronLeft, ChevronRight, Shirt } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import ProductCard from '@/shop/components/ProductCard'
+import { EmptyState } from '@/components/custom/EmptyState'
+import { cn } from '@/lib/utils'
 import type { ProductSummary } from '@/interfaces'
 
 interface ProductsGridProps {
@@ -12,12 +14,24 @@ interface ProductsGridProps {
   isLoading?: boolean
   showPagination?: boolean
   onPageChange?: (page: number) => void
+  /** Error de la consulta: se muestra en lugar de "sin productos". */
+  error?: unknown
+  /** `catalog` deja sitio a la barra de filtros; `wide` ocupa todo el ancho. */
+  columns?: 'catalog' | 'wide'
+  emptyTitle?: string
+  emptyDescription?: string
+  emptyAction?: React.ReactNode
 }
+
+const GRID_CLASSES = {
+  catalog: 'grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 md:grid-cols-3',
+  wide: 'grid grid-cols-2 gap-x-4 gap-y-8 sm:gap-x-6 md:grid-cols-3 xl:grid-cols-4',
+} as const
 
 function SkeletonCard() {
   return (
     <div className="space-y-3">
-      <Skeleton className="aspect-square rounded-lg" />
+      <Skeleton className="aspect-[4/5] rounded-xl" />
       <Skeleton className="h-4 w-3/4" />
       <Skeleton className="h-3 w-1/2" />
       <Skeleton className="h-5 w-1/3" />
@@ -33,29 +47,52 @@ const ProductsGrid: React.FC<ProductsGridProps> = ({
   isLoading = false,
   showPagination = true,
   onPageChange,
+  error,
+  columns = 'catalog',
+  emptyTitle = 'No encontramos productos',
+  emptyDescription,
+  emptyAction,
 }) => {
+  const gridClass = GRID_CLASSES[columns]
+
   if (isLoading) {
     return (
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-6 sm:gap-6">
-        {Array.from({ length: 6 }).map((_, i) => (
+      <div className={gridClass} role="status" aria-label="Cargando productos">
+        {Array.from({ length: columns === 'wide' ? 8 : 6 }).map((_, i) => (
           <SkeletonCard key={i} />
         ))}
       </div>
     )
   }
-  if (!isLoading && totalElements === 0) {
+  if (error) {
     return (
-      <div className="py-16 text-center text-muted-foreground">
-        No se encontraron productos
-      </div>
+      <EmptyState
+        tone="error"
+        icon={AlertCircle}
+        title="No pudimos cargar los productos"
+        description="Revisa tu conexión y recarga la página."
+        action={<Button variant="outline" size="sm" onClick={() => window.location.reload()}>Recargar</Button>}
+        className="rounded-xl border border-dashed"
+      />
+    )
+  }
+  if (totalElements === 0) {
+    return (
+      <EmptyState
+        icon={Shirt}
+        title={emptyTitle}
+        description={emptyDescription}
+        action={emptyAction}
+        className="rounded-xl border border-dashed py-16"
+      />
     )
   }
 
   const pageNumbers = buildPageNumbers(currentPage, totalPages)
 
   return (
-    <div className="space-y-8">
-      <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-6 sm:gap-6">
+    <div className="space-y-10">
+      <div className={cn(gridClass)}>
         {products.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}
@@ -63,17 +100,17 @@ const ProductsGrid: React.FC<ProductsGridProps> = ({
 
       {showPagination && totalPages > 1 && onPageChange && (
         <nav
-          className="flex items-center justify-center gap-1"
+          className="flex flex-wrap items-center justify-center gap-1"
           aria-label="Paginación de productos"
         >
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
             onClick={() => onPageChange(currentPage - 1)}
             disabled={currentPage === 0}
             aria-label="Página anterior"
           >
-            <ChevronLeft className="h-4 w-4" />
+            <ChevronLeft />
           </Button>
 
           {pageNumbers.map((entry, i) =>
@@ -85,8 +122,7 @@ const ProductsGrid: React.FC<ProductsGridProps> = ({
               <Button
                 key={entry}
                 variant={entry === currentPage ? 'default' : 'outline'}
-                size="sm"
-                className="w-9"
+                size="icon"
                 onClick={() => onPageChange(entry as number)}
                 aria-current={entry === currentPage ? 'page' : undefined}
               >
@@ -97,12 +133,12 @@ const ProductsGrid: React.FC<ProductsGridProps> = ({
 
           <Button
             variant="outline"
-            size="sm"
+            size="icon"
             onClick={() => onPageChange(currentPage + 1)}
             disabled={currentPage >= totalPages - 1}
             aria-label="Página siguiente"
           >
-            <ChevronRight className="h-4 w-4" />
+            <ChevronRight />
           </Button>
         </nav>
       )}

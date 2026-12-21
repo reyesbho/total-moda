@@ -1,6 +1,19 @@
 import * as React from 'react'
 import { cn } from '@/lib/utils'
 
+/**
+ * Base común de los controles de formulario (Input, Select, Textarea): mismo borde,
+ * foco con anillo de marca y estado inválido vía `aria-invalid`.
+ */
+export const controlClasses = cn(
+  'w-full min-w-0 rounded-md border border-input bg-card text-sm text-foreground shadow-xs',
+  'transition-[border-color,box-shadow] duration-150 outline-none',
+  'placeholder:text-muted-foreground/80',
+  'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/20',
+  'aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/20',
+  'disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-60'
+)
+
 export type InputProps = React.InputHTMLAttributes<HTMLInputElement>
 
 const Input = React.forwardRef<HTMLInputElement, InputProps>(
@@ -9,7 +22,9 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
       <input
         type={type}
         className={cn(
-          'flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
+          controlClasses,
+          'flex h-9 px-3 py-1',
+          'file:mr-3 file:border-0 file:bg-transparent file:text-sm file:font-medium',
           className
         )}
         ref={ref}

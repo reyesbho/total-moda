@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import axios from 'axios'
-import { ArrowLeft, Plus, Pencil, Trash2, Barcode, Loader2, Printer } from 'lucide-react'
+import { Plus, Pencil, Trash2, Barcode, Loader2, Printer, ScanBarcode, Shirt } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -11,6 +11,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectItem } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Skeleton } from '@/components/ui/skeleton'
 import {
   Dialog,
   DialogContent,
@@ -27,6 +29,8 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog'
+import { PageHeader } from '@/components/custom/PageHeader'
+import { EmptyState } from '@/components/custom/EmptyState'
 import { PrintLabelsDialog } from '@/admin/components/labels/PrintLabelsDialog'
 import { ImageDropzone } from '@/admin/components/ImageDropzone'
 import type { PendingFileImage } from '@/admin/components/ImageDropzone'
@@ -139,7 +143,7 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving, defaultBarcod
         <DialogHeader>
           <DialogTitle>{initial ? 'Editar variante' : 'Agregar variante'}</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4 mt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 space-y-4">
           <div className="grid grid-cols-2 gap-4">
             <div className="space-y-1.5">
               <Label htmlFor="v-size">Talla</Label>
@@ -148,7 +152,7 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving, defaultBarcod
                 {...register('size', { required: 'Requerido' })}
                 placeholder="XS, S, M, L, XL..."
               />
-              {errors.size && <p className="text-xs text-destructive">{errors.size.message}</p>}
+              {errors.size && <p role="alert" className="text-[13px] text-destructive">{errors.size.message}</p>}
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="v-color">Color</Label>
@@ -157,7 +161,7 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving, defaultBarcod
                 {...register('color', { required: 'Requerido' })}
                 placeholder="Rojo, Azul..."
               />
-              {errors.color && <p className="text-xs text-destructive">{errors.color.message}</p>}
+              {errors.color && <p role="alert" className="text-[13px] text-destructive">{errors.color.message}</p>}
             </div>
           </div>
           <div className="space-y-1.5">
@@ -167,7 +171,7 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving, defaultBarcod
               {...register('sku', { required: 'Requerido' })}
               placeholder="SKU-001"
             />
-            {errors.sku && <p className="text-xs text-destructive">{errors.sku.message}</p>}
+            {errors.sku && <p role="alert" className="text-[13px] text-destructive">{errors.sku.message}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="v-barcode">Código de barras (opcional)</Label>
@@ -189,9 +193,9 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving, defaultBarcod
                 }}
               >
                 {generateBarcode.isPending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="animate-spin" />
                 ) : (
-                  <Barcode className="h-4 w-4" />
+                  <Barcode />
                 )}
                 Generar
               </Button>
@@ -258,14 +262,14 @@ function QuickCategoryDialog({ onClose, onCreated }: QuickCategoryDialogProps) {
         <DialogHeader>
           <DialogTitle>Nueva categoría</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 flex flex-col gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="qc-name">Nombre</Label>
             <Input
               id="qc-name"
               {...register('name', { required: 'El nombre es requerido', maxLength: 100 })}
             />
-            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            {errors.name && <p role="alert" className="text-[13px] text-destructive">{errors.name.message}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="qc-description">Descripción (opcional)</Label>
@@ -321,7 +325,7 @@ function QuickSubcategoryDialog({
         <DialogHeader>
           <DialogTitle>Nueva subcategoría</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 flex flex-col gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="qs-category">Categoría padre</Label>
             <Select
@@ -339,7 +343,7 @@ function QuickSubcategoryDialog({
               ))}
             </Select>
             {errors.categoryId && (
-              <p className="text-xs text-destructive">{errors.categoryId.message}</p>
+              <p role="alert" className="text-[13px] text-destructive">{errors.categoryId.message}</p>
             )}
           </div>
           <div className="space-y-1.5">
@@ -348,7 +352,7 @@ function QuickSubcategoryDialog({
               id="qs-name"
               {...register('name', { required: 'El nombre es requerido', maxLength: 100 })}
             />
-            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            {errors.name && <p role="alert" className="text-[13px] text-destructive">{errors.name.message}</p>}
           </div>
           <div className="space-y-1.5">
             <Label htmlFor="qs-description">Descripción (opcional)</Label>
@@ -392,14 +396,14 @@ function QuickBrandDialog({ onClose, onCreated }: QuickBrandDialogProps) {
         <DialogHeader>
           <DialogTitle>Nueva marca</DialogTitle>
         </DialogHeader>
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 flex flex-col gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="qb-name">Nombre</Label>
             <Input
               id="qb-name"
               {...register('name', { required: 'El nombre es requerido', maxLength: 100 })}
             />
-            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+            {errors.name && <p role="alert" className="text-[13px] text-destructive">{errors.name.message}</p>}
           </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
@@ -643,43 +647,47 @@ export default function ProductFormPage() {
 
   if (isEdit && loadingProduct) {
     return (
-      <div className="p-6 text-sm text-muted-foreground">Cargando producto...</div>
+      <div className="space-y-6" role="status" aria-label="Cargando producto">
+        <Skeleton className="h-10 w-64" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <Skeleton className="h-96 w-full rounded-xl" />
+          <Skeleton className="h-64 w-full rounded-xl" />
+        </div>
+      </div>
     )
   }
 
   const isSavingVariant = createVariant.isPending || updateVariant.isPending
 
   return (
-    <div className="p-6">
-      {/* Header */}
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)} aria-label="Volver">
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <h1 className="text-2xl font-semibold text-gray-900">
-          {isEdit ? 'Editar producto' : 'Nuevo producto'}
-        </h1>
-      </div>
+    <div>
+      <PageHeader
+        title={isEdit ? (product?.name ?? 'Editar producto') : 'Nuevo producto'}
+        description={
+          isEdit
+            ? 'Edita los datos, variantes e imágenes. Los cambios de variantes e imágenes se guardan al momento.'
+            : 'Completa los datos básicos, agrega las variantes de talla y color y sube las fotos.'
+        }
+        onBack={() => navigate(-1)}
+      />
 
       <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Left: cols 1-2 */}
-          <div className="lg:col-span-2 space-y-6">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          {/* Columna principal */}
+          <div className="min-w-0 space-y-6">
             {/* Barcode lookup (create mode only) */}
             {!isEdit && (
-              <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-                <div className="flex items-center gap-2 mb-3">
-                  <div className="p-1.5 rounded-lg bg-blue-500 text-white">
-                    <Barcode className="h-4 w-4" />
-                  </div>
-                  <h2 className="text-lg font-semibold text-gray-900">Verificar código de barras</h2>
-                </div>
-                <div className="flex gap-2">
+              <Card className="p-5">
+                <Label htmlFor="barcode-check" className="text-sm">¿Ya tienes la etiqueta? Verifica el código de barras</Label>
+                <div className="mt-2 flex gap-2">
                   <div className="relative flex-1">
-                    <Barcode className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <ScanBarcode className="pointer-events-none absolute left-3.5 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
                     <Input
-                      placeholder="Escanea o escribe el código de barras..."
-                      className="h-12 pl-11 text-base font-mono tracking-wide"
+                      id="barcode-check"
+                      placeholder="Escanea o escribe el código"
+                      autoComplete="off"
+                      aria-describedby="barcode-check-hint"
+                      className="h-11 pl-11 font-mono text-base tracking-wide"
                       value={barcodeSearch}
                       disabled={barcodeSearchLoading}
                       onChange={(e) => setBarcodeSearch(e.target.value)}
@@ -694,33 +702,36 @@ export default function ProductFormPage() {
                   <Button
                     type="button"
                     variant="outline"
-                    className="h-12 px-5"
+                    className="h-11 px-5"
                     onClick={() => void handleBarcodeSearch()}
                     disabled={barcodeSearchLoading}
                   >
-                    {barcodeSearchLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buscar'}
+                    {barcodeSearchLoading ? <Loader2 className="animate-spin" /> : 'Verificar'}
                   </Button>
                 </div>
-                <p className="text-xs text-gray-500 mt-2">
+                <p id="barcode-check-hint" className="mt-2 text-[13px] text-muted-foreground" aria-live="polite">
                   {scannedBarcode
                     ? `Código ${scannedBarcode} disponible: se asignará a la próxima variante que agregues.`
                     : 'Si el código ya pertenece a un producto, te llevamos directo a su edición.'}
                 </p>
-              </div>
+              </Card>
             )}
 
             {/* Basic info */}
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-              <h2 className="text-lg font-semibold mb-4">Información básica</h2>
-              <div className="grid grid-cols-1 gap-4">
+            <Card>
+              <CardHeader>
+                <CardTitle>Información básica</CardTitle>
+              </CardHeader>
+              <CardContent className="grid grid-cols-1 gap-5">
                 <div className="space-y-1.5">
                   <Label htmlFor="name">Nombre</Label>
                   <Input
                     id="name"
                     {...register('name', { required: 'El nombre es requerido', maxLength: 200 })}
-                    placeholder="Nombre del producto"
+                    placeholder="Ej. Blusa de lino manga corta"
+                    aria-invalid={!!errors.name}
                   />
-                  {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+                  {errors.name && <p role="alert" className="text-[13px] text-destructive">{errors.name.message}</p>}
                 </div>
 
                 <div className="space-y-1.5">
@@ -728,13 +739,16 @@ export default function ProductFormPage() {
                   <Textarea
                     id="description"
                     {...register('description')}
-                    placeholder="Descripción opcional"
+                    placeholder="Material, corte, cuidados… (opcional, se muestra en el catálogo)"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="basePrice">Precio base</Label>
+                  <Label htmlFor="basePrice">Precio base (MXN)</Label>
                   <Input
+                    aria-invalid={!!errors.basePrice}
+                    inputMode="decimal"
+                    className="sm:max-w-48"
                     id="basePrice"
                     type="number"
                     min="0.01"
@@ -746,22 +760,23 @@ export default function ProductFormPage() {
                     placeholder="0.00"
                   />
                   {errors.basePrice && (
-                    <p className="text-xs text-destructive">{errors.basePrice.message}</p>
+                    <p role="alert" className="text-[13px] text-destructive">{errors.basePrice.message}</p>
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid gap-5 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex h-6 items-center justify-between">
                       <Label htmlFor="categoryId">Categoría</Label>
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
+                        size="icon-sm"
+                        className="text-muted-foreground"
                         onClick={() => setQuickDialog('category')}
                         aria-label="Nueva categoría"
                       >
-                        <Plus className="h-4 w-4" />
+                        <Plus />
                       </Button>
                     </div>
                     <Select
@@ -782,20 +797,22 @@ export default function ProductFormPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
+                    <div className="flex h-6 items-center justify-between">
                       <Label htmlFor="subcategoryId">Subcategoría</Label>
                       <Button
                         type="button"
                         variant="ghost"
-                        size="icon"
+                        size="icon-sm"
+                        className="text-muted-foreground"
                         onClick={() => setQuickDialog('subcategory')}
                         aria-label="Nueva subcategoría"
                       >
-                        <Plus className="h-4 w-4" />
+                        <Plus />
                       </Button>
                     </div>
                     <Select
                       id="subcategoryId"
+                      aria-invalid={!!errors.subcategoryId}
                       {...register('subcategoryId', { required: 'La subcategoría es requerida' })}
                       disabled={!selectedCategoryId}
                     >
@@ -809,23 +826,25 @@ export default function ProductFormPage() {
                       ))}
                     </Select>
                     {errors.subcategoryId && (
-                      <p className="text-xs text-destructive">{errors.subcategoryId.message}</p>
+                      <p role="alert" className="text-[13px] text-destructive">{errors.subcategoryId.message}</p>
                     )}
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex h-6 items-center justify-between">
                     <Label htmlFor="brandId">Marca</Label>
                     <Button
                       type="button"
-                      variant="ghost"
-                      size="icon"
+                      variant="link"
+                      size="sm"
+                      className="h-6 text-[13px] text-muted-foreground"
                       onClick={() => setQuickDialog('brand')}
                       aria-label="Nueva marca"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
+                      >
+                        <Plus className="size-3.5" />
+                        Crear
+                      </Button>
                   </div>
                   <Select id="brandId" {...register('brandId')}>
                     <SelectItem value="">Sin marca</SelectItem>
@@ -837,22 +856,29 @@ export default function ProductFormPage() {
                   </Select>
                 </div>
 
-                <div className="flex items-center gap-3">
+                <div className="flex items-start gap-3 rounded-lg border bg-canvas p-3">
                   <Switch
                     id="active"
                     checked={watch('active')}
                     onCheckedChange={(v) => setValue('active', v)}
+                    className="mt-0.5"
                   />
-                  <Label htmlFor="active">Producto activo</Label>
+                  <div>
+                    <Label htmlFor="active">Producto activo</Label>
+                    <p className="text-[13px] text-muted-foreground">Visible en el catálogo público y disponible para vender.</p>
+                  </div>
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
             {/* Variants */}
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-              <div className="flex justify-between items-center mb-4">
-                <h2 className="text-lg font-semibold">Variantes</h2>
-                <div className="flex items-center gap-2">
+            <Card className="overflow-hidden">
+              <CardHeader>
+                <div>
+                  <CardTitle>Variantes</CardTitle>
+                  <CardDescription>Cada combinación de talla y color con su SKU y código de barras.</CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   {isEdit && (product?.variants?.length ?? 0) > 0 && (
                     <Button
                       type="button"
@@ -860,7 +886,7 @@ export default function ProductFormPage() {
                       size="sm"
                       onClick={() => openPrintLabels(null)}
                     >
-                      <Printer className="h-4 w-4" />
+                      <Printer />
                       Imprimir etiquetas
                     </Button>
                   )}
@@ -870,27 +896,29 @@ export default function ProductFormPage() {
                     size="sm"
                     onClick={() => { setEditingVariant(null); setVariantDialogOpen(true) }}
                   >
-                    <Plus className="h-4 w-4" />
+                    <Plus />
                     Agregar variante
                   </Button>
                 </div>
-              </div>
+              </CardHeader>
 
               {variantsToShow.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                  Sin variantes. Agrega al menos una.
-                </p>
+                <EmptyState
+                  icon={Shirt}
+                  title="Sin variantes"
+                  description="Agrega al menos una talla y color para poder vender este producto."
+                  className="border-t py-10"
+                />
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Talla</TableHead>
-                      <TableHead>Color</TableHead>
+                      <TableHead>Talla · color</TableHead>
                       <TableHead>SKU</TableHead>
-                      <TableHead>Código de barras</TableHead>
-                      <TableHead>Precio override</TableHead>
+                      <TableHead className="hidden md:table-cell">Código de barras</TableHead>
+                      <TableHead className="text-right">Precio propio</TableHead>
                       <TableHead>Estado</TableHead>
-                      <TableHead className="w-20">Acciones</TableHead>
+                      <TableHead className="w-24 text-right"><span className="sr-only">Acciones</span></TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -903,57 +931,62 @@ export default function ProductFormPage() {
                         : (v as ProductVariant).priceOverride
                       return (
                         <TableRow key={rowId}>
-                          <TableCell>{v.size}</TableCell>
-                          <TableCell>{v.color}</TableCell>
-                          <TableCell>{v.sku}</TableCell>
-                          <TableCell className="font-mono text-xs text-gray-500">
+                          <TableCell className="font-medium text-foreground">
+                            {v.size} · {v.color}
+                            {isPending && <span className="ml-2 text-xs font-normal text-muted-foreground">(sin guardar)</span>}
+                          </TableCell>
+                          <TableCell className="font-mono text-[13px]">{v.sku}</TableCell>
+                          <TableCell className="hidden font-mono text-[13px] text-muted-foreground md:table-cell">
                             {v.barcode || '—'}
                           </TableCell>
-                          <TableCell>
-                            {priceOverride != null ? currencyFormatter(priceOverride) : '—'}
+                          <TableCell className="text-right">
+                            {priceOverride != null ? currencyFormatter(priceOverride) : <span className="text-muted-foreground">Base</span>}
                           </TableCell>
                           <TableCell>
                             {variantActive
-                              ? <Badge variant="default">Activo</Badge>
-                              : <Badge variant="secondary">Inactivo</Badge>
+                              ? <Badge variant="success" dot>Activo</Badge>
+                              : <Badge variant="secondary" dot>Inactivo</Badge>
                             }
                           </TableCell>
                           <TableCell>
-                            <div className="flex items-center gap-1">
+                            <div className="flex items-center justify-end gap-1">
                               {!isPending && (
                                 <Button
                                   type="button"
                                   variant="ghost"
-                                  size="icon"
+                                  size="icon-sm"
+                                  className="text-muted-foreground"
                                   onClick={() => openPrintLabels(rowId)}
-                                  aria-label="Imprimir etiqueta de esta variante"
+                                  aria-label={`Imprimir etiqueta ${v.size} ${v.color}`}
                                 >
-                                  <Printer className="h-4 w-4" />
+                                  <Printer />
+                                </Button>
+                              )}
+                              {/* Las variantes sin guardar no se editan: se quitan y se agregan de nuevo */}
+                              {!isPending && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  className="text-muted-foreground"
+                                  onClick={() => {
+                                    setEditingVariant(v as ProductVariant)
+                                    setVariantDialogOpen(true)
+                                  }}
+                                  aria-label={`Editar variante ${v.size} ${v.color}`}
+                                >
+                                  <Pencil />
                                 </Button>
                               )}
                               <Button
                                 type="button"
                                 variant="ghost"
-                                size="icon"
-                                onClick={() => {
-                                  if (!isPending) {
-                                    setEditingVariant(v as ProductVariant)
-                                    setVariantDialogOpen(true)
-                                  }
-                                }}
-                                aria-label="Editar variante"
-                              >
-                                <Pencil className="h-4 w-4" />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon"
-                                className="text-destructive hover:text-destructive"
+                                size="icon-sm"
+                                className="text-muted-foreground hover:bg-destructive-soft hover:text-destructive"
                                 onClick={() => setDeleteVariantId(rowId)}
-                                aria-label="Eliminar variante"
+                                aria-label={`Eliminar variante ${v.size} ${v.color}`}
                               >
-                                <Trash2 className="h-4 w-4" />
+                                <Trash2 />
                               </Button>
                             </div>
                           </TableCell>
@@ -963,14 +996,20 @@ export default function ProductFormPage() {
                   </TableBody>
                 </Table>
               )}
-            </div>
+            </Card>
           </div>
 
-          {/* Right: col 3 */}
-          <div className="space-y-6">
+          {/* Columna lateral */}
+          <div className="space-y-6 lg:sticky lg:top-6 lg:self-start">
             {/* Images */}
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-              <h2 className="text-lg font-semibold mb-4">Imágenes</h2>
+            <Card>
+              <CardHeader>
+                <div>
+                  <CardTitle>Imágenes</CardTitle>
+                  <CardDescription>La primera es la portada en el catálogo.</CardDescription>
+                </div>
+              </CardHeader>
+              <CardContent>
               {isEdit ? (
                 <ImageDropzone
                   savedImages={product?.images ?? []}
@@ -994,30 +1033,37 @@ export default function ProductFormPage() {
                   }}
                 />
               )}
-            </div>
+              </CardContent>
+            </Card>
 
             {/* Actions */}
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+            <Card className="p-5">
               <Button
                 type="submit"
+                size="lg"
                 className="w-full"
                 disabled={isSubmitting || createProduct.isPending || updateProduct.isPending}
               >
+                {(isSubmitting || createProduct.isPending || updateProduct.isPending) && <Loader2 className="animate-spin" />}
                 {isSubmitting || createProduct.isPending || updateProduct.isPending
-                  ? 'Guardando...'
-                  : 'Guardar producto'}
+                  ? 'Guardando…'
+                  : isEdit ? 'Guardar cambios' : 'Crear producto'}
               </Button>
-              {isEdit && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full mt-2"
-                  onClick={() => navigate(-1)}
-                >
-                  Cancelar
-                </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                className="mt-2 w-full"
+                onClick={() => navigate(-1)}
+              >
+                Cancelar
+              </Button>
+              {!isEdit && (pendingVariants.length > 0 || pendingImages.length > 0) && (
+                <p className="mt-3 text-center text-[13px] text-muted-foreground">
+                  Se guardarán {pendingVariants.length} {pendingVariants.length === 1 ? 'variante' : 'variantes'} y{' '}
+                  {pendingImages.length} {pendingImages.length === 1 ? 'imagen' : 'imágenes'}.
+                </p>
               )}
-            </div>
+            </Card>
           </div>
         </div>
       </form>
