@@ -160,11 +160,12 @@ Each service sets `spring.jpa.properties.hibernate.default_schema: <schema>` and
 
 ## Auth Initialization
 
-On startup, `auth-service` runs a `DataInitializer` that seeds:
-- Roles: `ADMIN`, `CAJERO` (if not already present)
-- A default admin user (configurable via env vars or application properties)
+Roles `ADMIN` and `CAJERO` are seeded by Flyway (`V4__seed_roles.sql`). On startup, `auth-service` runs `DataInitializer`:
+- **Empty database:** creates the initial admin with `ADMIN_EMAIL` / `ADMIN_INITIAL_PASSWORD` (min 12 chars). Without a safe password the service refuses to start. There is **no hardcoded password**.
+- **Existing users:** checks active accounts against passwords that were published in this public repo (`CompromisedPasswords`). The initial admin is rotated to `ADMIN_INITIAL_PASSWORD` and its sessions revoked (refuses to start if the variable is missing); other affected accounts are logged as `SEGURIDAD` errors.
+- Passwords are never logged. `@NotCompromisedPassword` rejects published passwords on user create/update, and changing a password revokes all of that user's sessions.
 
-This means a fresh database doesn't need manual SQL setup to get a working login.
+Never put real credentials in docs, tests or the Postman collection (it uses `{{admin_password}}`-style variables).
 
 ---
 
@@ -212,9 +213,11 @@ mvn test -Dgroups=integration    # Integration tests only
 
 | Variable | Used By | Notes |
 |----------|---------|-------|
-| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | auth, product, inventory, sales, customer | `DB_HOST` defaults to `postgres` |
-| `JWT_SECRET` | gateway, auth | Min 32 chars, HMAC-SHA256 |
+| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | auth, product, inventory, sales, customer, image | `DB_PASSWORD` is **required** (no default) |
+| `JWT_SECRET` | gateway, auth | **Required**, min 32 bytes, HMAC-SHA256; public placeholders are rejected |
 | `JWT_EXPIRATION_MS` | auth | Default `86400000` (24h) |
+| `ADMIN_EMAIL` | auth | Initial admin email. Default `admin@totalmoda.com` |
+| `ADMIN_INITIAL_PASSWORD` | auth | Only for first boot (empty DB) or rotating a published admin password. Remove after use |
 | `EUREKA_HOST` | all services | Default `eureka-server` |
 | `PRODUCT_SERVICE_URL` | sales | `http://product-service:8082` |
 | `INVENTORY_SERVICE_URL` | sales, report | `http://inventory-service:8083` |
