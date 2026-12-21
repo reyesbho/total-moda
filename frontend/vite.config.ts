@@ -14,6 +14,13 @@ export default defineConfig({
         target: 'http://localhost:8080',
         changeOrigin: true,
       },
+      // Enlaces para compartir con vista previa (/p/{id}) → página con meta tags de product-service.
+      // Regex para no capturar /products.
+      '^/p/': {
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+        rewrite: (path) => path.replace(/^\/p\//, '/api/v1/public/share/products/'),
+      },
     },
   },
 })

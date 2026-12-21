@@ -8,12 +8,14 @@ import {
   cancelSaleAction,
   returnSaleAction,
 } from '@/admin/actions/sales/saleLifecycle.action'
+import { invalidateCustomerQueries } from '@/admin/hooks/useCustomerMutations'
 import type { PaymentMethod } from '@/interfaces'
 import { extractErrorMessage } from '@/lib/api-error'
 
 interface CreateSaleVariables {
   paymentMethod: PaymentMethod
   notes?: string
+  customerId?: string
 }
 
 export function useCreateSale(onCreated: (saleId: string) => void) {
@@ -59,10 +61,13 @@ export function useCompleteSale(saleId: string) {
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   return useMutation({
-    mutationFn: () => completeSaleAction(saleId),
-    onSuccess: () => {
+    mutationFn: (body?: { creditAmount?: number }) => completeSaleAction(saleId, body),
+    onSuccess: (sale) => {
       void queryClient.invalidateQueries({ queryKey: ['sale', saleId] })
       void queryClient.invalidateQueries({ queryKey: ['sales'] })
+      if (sale.customerId) {
+        invalidateCustomerQueries(queryClient, sale.customerId)
+      }
       toast.success('Venta completada')
       navigate(`/admin/sales/${saleId}`)
     },
@@ -93,8 +98,11 @@ export function useReturnSale(saleId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () => returnSaleAction(saleId),
-    onSuccess: () => {
+    onSuccess: (sale) => {
       void queryClient.invalidateQueries({ queryKey: ['sale', saleId] })
+      if (sale.customerId) {
+        invalidateCustomerQueries(queryClient, sale.customerId)
+      }
       toast.success('Devolución registrada')
     },
     onError: (error: unknown) => {

@@ -2,12 +2,15 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import ProductsGrid from '@/shop/components/ProductsGrid'
 import { useProducts } from '@/shop/hooks/useProducts'
+import PageMeta from '@/shop/components/PageMeta'
 
 const HomePage: React.FC = () => {
   const { data, isLoading } = useProducts({ size: 8, page: 0 })
 
   return (
     <>
+      <PageMeta description="Descubre las últimas tendencias en moda en TotalModa. Consulta precios, tallas y disponibilidad en tienda." />
+
       {/* Hero */}
       <section className="py-20 bg-gradient-to-br from-slate-50 to-slate-100 text-center px-4">
         <h1 className="font-montserrat text-4xl lg:text-5xl font-bold tracking-tight">

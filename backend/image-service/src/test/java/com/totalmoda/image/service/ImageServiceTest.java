@@ -59,7 +59,7 @@ class ImageServiceTest {
         Image savedImage = buildImage("image/jpeg", 100);
         when(s3StorageService.upload(anyString(), any(), anyString(), anyLong()))
                 .thenReturn("https://bucket.s3.us-east-1.amazonaws.com/PRODUCT/id/x.jpg");
-        when(imageRepository.save(any())).thenReturn(savedImage);
+        when(imageRepository.saveAndFlush(any())).thenReturn(savedImage);
 
         ImageResponse response = imageService.uploadImage(file, EntityType.PRODUCT, entityId, uploadedBy);
 
@@ -74,7 +74,7 @@ class ImageServiceTest {
         Image savedImage = buildImage("image/png", 200);
         when(s3StorageService.upload(anyString(), any(), anyString(), anyLong()))
                 .thenReturn("https://bucket.s3.us-east-1.amazonaws.com/BRAND/id/x.png");
-        when(imageRepository.save(any())).thenReturn(savedImage);
+        when(imageRepository.saveAndFlush(any())).thenReturn(savedImage);
 
         ImageResponse response = imageService.uploadImage(file, EntityType.BRAND, entityId, uploadedBy);
 
@@ -88,7 +88,7 @@ class ImageServiceTest {
         Image savedImage = buildImage("image/webp", 300);
         when(s3StorageService.upload(anyString(), any(), anyString(), anyLong()))
                 .thenReturn("https://bucket.s3.us-east-1.amazonaws.com/VARIANT/id/x.webp");
-        when(imageRepository.save(any())).thenReturn(savedImage);
+        when(imageRepository.saveAndFlush(any())).thenReturn(savedImage);
 
         ImageResponse response = imageService.uploadImage(file, EntityType.VARIANT, entityId, uploadedBy);
 
@@ -141,7 +141,7 @@ class ImageServiceTest {
         Image savedImage = buildImage("image/jpeg", exactMax.length);
         when(s3StorageService.upload(anyString(), any(), anyString(), anyLong()))
                 .thenReturn("https://bucket.s3.us-east-1.amazonaws.com/PRODUCT/id/x.jpg");
-        when(imageRepository.save(any())).thenReturn(savedImage);
+        when(imageRepository.saveAndFlush(any())).thenReturn(savedImage);
 
         assertThatCode(() -> imageService.uploadImage(file, EntityType.PRODUCT, entityId, uploadedBy))
                 .doesNotThrowAnyException();
@@ -156,7 +156,7 @@ class ImageServiceTest {
         MockMultipartFile file = new MockMultipartFile(
                 "file", "photo.jpg", "image/jpeg", new byte[100]);
         Image savedImage = buildImage("image/jpeg", 100);
-        when(imageRepository.save(any())).thenReturn(savedImage);
+        when(imageRepository.saveAndFlush(any())).thenReturn(savedImage);
         when(s3StorageService.upload(anyString(), any(), anyString(), anyLong()))
                 .thenReturn("https://bucket.s3.us-east-1.amazonaws.com/PRODUCT/id/x.jpg");
 

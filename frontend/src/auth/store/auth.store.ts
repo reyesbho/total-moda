@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { toast } from 'sonner'
+import { onUnauthorized } from '@/api/totalModa.api'
 import type { User } from '@/interfaces'
 import { loginAction } from '@/auth/actions/login.action'
 import { checkAuthAction } from '@/auth/actions/checkAuth.action'
@@ -34,3 +36,12 @@ export const useAuthStore = create<AuthStore>()((set) => ({
     set({ user: null, token: null, authStatus: 'not-authenticated' })
   },
 }))
+
+// Un 401 en cualquier petición autenticada (token expirado o revocado) cierra la sesión local;
+// AdminRoute redirige al login recordando la página actual. Varias peticiones pueden fallar a la
+// vez: solo se avisa una vez, mientras todavía hay token.
+onUnauthorized(() => {
+  if (!useAuthStore.getState().token) return
+  useAuthStore.getState().onCheckFailed()
+  toast.warning('Tu sesión expiró. Vuelve a iniciar sesión.', { id: 'session-expired' })
+})

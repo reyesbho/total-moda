@@ -1,5 +1,6 @@
 package com.totalmoda.product.service;
 
+import com.totalmoda.product.config.EvictPublicCatalog;
 import com.totalmoda.product.dto.request.ProductImageRequest;
 import com.totalmoda.product.dto.response.ProductDetailResponse.ImageResponse;
 import com.totalmoda.product.entity.ProductImage;
@@ -26,6 +27,7 @@ public class ProductImageService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public ImageResponse addImage(UUID productId, ProductImageRequest request) {
         var product = productService.findOrThrow(productId);
         if (request.isPrimary()) {
@@ -41,6 +43,7 @@ public class ProductImageService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public void deleteImage(UUID imageId) {
         if (!productImageRepository.existsById(imageId)) {
             throw new ResourceNotFoundException("Image not found: " + imageId);

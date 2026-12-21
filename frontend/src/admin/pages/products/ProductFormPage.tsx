@@ -1,7 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useForm } from 'react-hook-form'
-import { ArrowLeft, Plus, Pencil, Trash2, Barcode, Loader2 } from 'lucide-react'
+import { toast } from 'sonner'
+import axios from 'axios'
+import { ArrowLeft, Plus, Pencil, Trash2, Barcode, Loader2, Printer } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -25,6 +27,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { ConfirmDialog } from '@/components/custom/ConfirmDialog'
+import { PrintLabelsDialog } from '@/admin/components/labels/PrintLabelsDialog'
 import { ImageDropzone } from '@/admin/components/ImageDropzone'
 import type { PendingFileImage } from '@/admin/components/ImageDropzone'
 import { useAdminProductDetail } from '@/admin/hooks/useAdminProductDetail'
@@ -39,8 +42,14 @@ import {
   useUploadAndRegisterImage,
   useGenerateBarcode,
 } from '@/admin/hooks/useProductMutations'
+import {
+  useCreateCategory,
+  useCreateSubcategory,
+  useCreateBrand,
+} from '@/admin/hooks/useCatalogMutations'
 import { currencyFormatter } from '@/lib/utils'
-import type { ProductVariant } from '@/interfaces'
+import { extractErrorMessage } from '@/lib/api-error'
+import type { Category, ProductVariant } from '@/interfaces'
 import { createVariantAction } from '@/admin/actions/products/variantActions.action'
 import type { VariantBody } from '@/admin/actions/products/variantActions.action'
 import type { CreateProductBody } from '@/admin/actions/products/createProduct.action'
@@ -48,6 +57,7 @@ import {
   uploadImageAction,
   addImageAction,
 } from '@/admin/actions/products/imageActions.action'
+import { searchVariantByBarcodeAction } from '@/admin/actions/sales/searchVariants.action'
 
 // ---------------------------------------------------------------------------
 // Types
@@ -79,9 +89,10 @@ interface VariantDialogProps {
   onSave: (body: VariantBody) => void
   initial?: ProductVariant | null
   isSaving: boolean
+  defaultBarcode?: string
 }
 
-function VariantDialog({ open, onClose, onSave, initial, isSaving }: VariantDialogProps) {
+function VariantDialog({ open, onClose, onSave, initial, isSaving, defaultBarcode }: VariantDialogProps) {
   const { register, handleSubmit, reset, setValue, formState: { errors } } = useForm<VariantBody>({
     defaultValues: initial
       ? {
@@ -92,13 +103,27 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving }: VariantDial
           priceOverride: initial.priceOverride ?? undefined,
           active: initial.active,
         }
-      : { size: '', color: '', sku: '', barcode: '', active: true },
+      : { size: '', color: '', sku: '', barcode: defaultBarcode ?? '', active: true },
   })
 
   const generateBarcode = useGenerateBarcode()
 
-  // Reset when dialog opens/closes
-  useState(() => { reset() })
+  // Reset every time the dialog opens, so it always starts from the current initial/defaultBarcode
+  useEffect(() => {
+    if (!open) return
+    reset(
+      initial
+        ? {
+            size: initial.size,
+            color: initial.color,
+            sku: initial.sku,
+            barcode: initial.barcode ?? '',
+            priceOverride: initial.priceOverride ?? undefined,
+            active: initial.active,
+          }
+        : { size: '', color: '', sku: '', barcode: defaultBarcode ?? '', active: true }
+    )
+  }, [open, initial, defaultBarcode, reset])
 
   function onSubmit(values: VariantBody) {
     onSave({
@@ -206,6 +231,191 @@ function VariantDialog({ open, onClose, onSave, initial, isSaving }: VariantDial
 }
 
 // ---------------------------------------------------------------------------
+// QuickCategoryDialog / QuickSubcategoryDialog / QuickBrandDialog
+// ---------------------------------------------------------------------------
+
+interface QuickCategoryDialogProps {
+  onClose: () => void
+  onCreated: (id: number) => void
+}
+
+function QuickCategoryDialog({ onClose, onCreated }: QuickCategoryDialogProps) {
+  const createCategory = useCreateCategory()
+  const { register, handleSubmit, formState: { errors } } = useForm<{ name: string; description: string }>({
+    defaultValues: { name: '', description: '' },
+  })
+
+  function onSubmit(values: { name: string; description: string }) {
+    createCategory.mutate(
+      { name: values.name, description: values.description || undefined, active: true },
+      { onSuccess: (category) => { onCreated(category.id); onClose() } }
+    )
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Nueva categoría</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="qc-name">Nombre</Label>
+            <Input
+              id="qc-name"
+              {...register('name', { required: 'El nombre es requerido', maxLength: 100 })}
+            />
+            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="qc-description">Descripción (opcional)</Label>
+            <Textarea id="qc-description" rows={2} {...register('description', { maxLength: 500 })} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={createCategory.isPending}>
+              {createCategory.isPending ? 'Guardando...' : 'Guardar'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+interface QuickSubcategoryDialogProps {
+  categories: Category[]
+  defaultCategoryId?: number
+  onClose: () => void
+  onCreated: (id: number, categoryId: number) => void
+}
+
+function QuickSubcategoryDialog({
+  categories,
+  defaultCategoryId,
+  onClose,
+  onCreated,
+}: QuickSubcategoryDialogProps) {
+  const createSubcategory = useCreateSubcategory()
+  const { register, handleSubmit, formState: { errors } } = useForm<{
+    categoryId: number
+    name: string
+    description: string
+  }>({
+    defaultValues: { categoryId: defaultCategoryId ?? 0, name: '', description: '' },
+  })
+
+  function onSubmit(values: { categoryId: number; name: string; description: string }) {
+    const categoryId = Number(values.categoryId)
+    createSubcategory.mutate(
+      { categoryId, name: values.name, description: values.description || undefined, active: true },
+      { onSuccess: (subcategory) => { onCreated(subcategory.id, categoryId); onClose() } }
+    )
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Nueva subcategoría</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="qs-category">Categoría padre</Label>
+            <Select
+              id="qs-category"
+              {...register('categoryId', {
+                required: 'La categoría es requerida',
+                validate: (v) => Number(v) !== 0 || 'Selecciona una categoría',
+              })}
+            >
+              <SelectItem value={0}>Selecciona una categoría</SelectItem>
+              {categories.map((c) => (
+                <SelectItem key={c.id} value={c.id}>
+                  {c.name}
+                </SelectItem>
+              ))}
+            </Select>
+            {errors.categoryId && (
+              <p className="text-xs text-destructive">{errors.categoryId.message}</p>
+            )}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="qs-name">Nombre</Label>
+            <Input
+              id="qs-name"
+              {...register('name', { required: 'El nombre es requerido', maxLength: 100 })}
+            />
+            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="qs-description">Descripción (opcional)</Label>
+            <Textarea id="qs-description" rows={2} {...register('description', { maxLength: 500 })} />
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={createSubcategory.isPending}>
+              {createSubcategory.isPending ? 'Guardando...' : 'Guardar'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+interface QuickBrandDialogProps {
+  onClose: () => void
+  onCreated: (id: number) => void
+}
+
+function QuickBrandDialog({ onClose, onCreated }: QuickBrandDialogProps) {
+  const createBrand = useCreateBrand()
+  const { register, handleSubmit, formState: { errors } } = useForm<{ name: string }>({
+    defaultValues: { name: '' },
+  })
+
+  function onSubmit(values: { name: string }) {
+    createBrand.mutate(
+      { name: values.name },
+      { onSuccess: (brand) => { onCreated(brand.id); onClose() } }
+    )
+  }
+
+  return (
+    <Dialog open onOpenChange={(v) => { if (!v) onClose() }}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Nueva marca</DialogTitle>
+        </DialogHeader>
+        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+          <div className="space-y-1.5">
+            <Label htmlFor="qb-name">Nombre</Label>
+            <Input
+              id="qb-name"
+              {...register('name', { required: 'El nombre es requerido', maxLength: 100 })}
+            />
+            {errors.name && <p className="text-xs text-destructive">{errors.name.message}</p>}
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              Cancelar
+            </Button>
+            <Button type="submit" disabled={createBrand.isPending}>
+              {createBrand.isPending ? 'Guardando...' : 'Guardar'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+// ---------------------------------------------------------------------------
 // Main component
 // ---------------------------------------------------------------------------
 
@@ -262,6 +472,11 @@ export default function ProductFormPage() {
   const [pendingVariants, setPendingVariants] = useState<PendingVariant[]>([])
   const [pendingImages, setPendingImages] = useState<PendingImage[]>([])
 
+  // Barcode lookup (create mode only)
+  const [barcodeSearch, setBarcodeSearch] = useState('')
+  const [barcodeSearchLoading, setBarcodeSearchLoading] = useState(false)
+  const [scannedBarcode, setScannedBarcode] = useState<string | null>(null)
+
   // Variant dialog state
   const [variantDialogOpen, setVariantDialogOpen] = useState(false)
   const [editingVariant, setEditingVariant] = useState<ProductVariant | null>(null)
@@ -269,6 +484,44 @@ export default function ProductFormPage() {
 
   // Image delete state
   const [deleteImageId, setDeleteImageId] = useState<string | null>(null)
+
+  // Impresión de etiquetas — sólo en modo edición: las variantes pendientes todavía no
+  // tienen id ni código asignado por el backend, así que no hay nada que imprimir.
+  const [printLabelsOpen, setPrintLabelsOpen] = useState(false)
+  const [printFocusVariantId, setPrintFocusVariantId] = useState<string | null>(null)
+
+  function openPrintLabels(variantId: string | null) {
+    setPrintFocusVariantId(variantId)
+    setPrintLabelsOpen(true)
+  }
+
+  // Quick-create catalog dialogs
+  const [quickDialog, setQuickDialog] = useState<'category' | 'subcategory' | 'brand' | null>(null)
+
+  // ---------------------------------------------------------------------------
+  // Barcode lookup (create mode only)
+  // ---------------------------------------------------------------------------
+
+  async function handleBarcodeSearch() {
+    const code = barcodeSearch.trim()
+    if (!code) return
+
+    setBarcodeSearchLoading(true)
+    try {
+      const variant = await searchVariantByBarcodeAction(code)
+      toast.success(`Este código ya está registrado en "${variant.productName}"`)
+      navigate(`/admin/products/${variant.productId}/edit`)
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 404) {
+        setScannedBarcode(code)
+        toast.success('Código disponible: se usará en la variante que agregues')
+      } else {
+        toast.error(extractErrorMessage(error))
+      }
+    } finally {
+      setBarcodeSearchLoading(false)
+    }
+  }
 
   // ---------------------------------------------------------------------------
   // Variants (edit mode)
@@ -297,6 +550,7 @@ export default function ProductFormPage() {
         )
       } else {
         setPendingVariants((prev) => [...prev, { ...body, _tempId: crypto.randomUUID() }])
+        if (scannedBarcode) setScannedBarcode(null)
       }
       setVariantDialogOpen(false)
       setEditingVariant(null)
@@ -411,6 +665,50 @@ export default function ProductFormPage() {
         <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Left: cols 1-2 */}
           <div className="lg:col-span-2 space-y-6">
+            {/* Barcode lookup (create mode only) */}
+            {!isEdit && (
+              <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
+                <div className="flex items-center gap-2 mb-3">
+                  <div className="p-1.5 rounded-lg bg-blue-500 text-white">
+                    <Barcode className="h-4 w-4" />
+                  </div>
+                  <h2 className="text-lg font-semibold text-gray-900">Verificar código de barras</h2>
+                </div>
+                <div className="flex gap-2">
+                  <div className="relative flex-1">
+                    <Barcode className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-gray-400" />
+                    <Input
+                      placeholder="Escanea o escribe el código de barras..."
+                      className="h-12 pl-11 text-base font-mono tracking-wide"
+                      value={barcodeSearch}
+                      disabled={barcodeSearchLoading}
+                      onChange={(e) => setBarcodeSearch(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          void handleBarcodeSearch()
+                        }
+                      }}
+                    />
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-12 px-5"
+                    onClick={() => void handleBarcodeSearch()}
+                    disabled={barcodeSearchLoading}
+                  >
+                    {barcodeSearchLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Buscar'}
+                  </Button>
+                </div>
+                <p className="text-xs text-gray-500 mt-2">
+                  {scannedBarcode
+                    ? `Código ${scannedBarcode} disponible: se asignará a la próxima variante que agregues.`
+                    : 'Si el código ya pertenece a un producto, te llevamos directo a su edición.'}
+                </p>
+              </div>
+            )}
+
             {/* Basic info */}
             <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
               <h2 className="text-lg font-semibold mb-4">Información básica</h2>
@@ -454,7 +752,18 @@ export default function ProductFormPage() {
 
                 <div className="grid grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="categoryId">Categoría</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="categoryId">Categoría</Label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setQuickDialog('category')}
+                        aria-label="Nueva categoría"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
                     <Select
                       id="categoryId"
                       {...register('categoryId')}
@@ -473,7 +782,18 @@ export default function ProductFormPage() {
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="subcategoryId">Subcategoría</Label>
+                    <div className="flex items-center justify-between">
+                      <Label htmlFor="subcategoryId">Subcategoría</Label>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => setQuickDialog('subcategory')}
+                        aria-label="Nueva subcategoría"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
                     <Select
                       id="subcategoryId"
                       {...register('subcategoryId', { required: 'La subcategoría es requerida' })}
@@ -495,7 +815,18 @@ export default function ProductFormPage() {
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="brandId">Marca</Label>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="brandId">Marca</Label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => setQuickDialog('brand')}
+                      aria-label="Nueva marca"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
                   <Select id="brandId" {...register('brandId')}>
                     <SelectItem value="">Sin marca</SelectItem>
                     {brands.data?.map((brand) => (
@@ -521,15 +852,28 @@ export default function ProductFormPage() {
             <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-lg font-semibold">Variantes</h2>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => { setEditingVariant(null); setVariantDialogOpen(true) }}
-                >
-                  <Plus className="h-4 w-4" />
-                  Agregar variante
-                </Button>
+                <div className="flex items-center gap-2">
+                  {isEdit && (product?.variants?.length ?? 0) > 0 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openPrintLabels(null)}
+                    >
+                      <Printer className="h-4 w-4" />
+                      Imprimir etiquetas
+                    </Button>
+                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => { setEditingVariant(null); setVariantDialogOpen(true) }}
+                  >
+                    <Plus className="h-4 w-4" />
+                    Agregar variante
+                  </Button>
+                </div>
               </div>
 
               {variantsToShow.length === 0 ? (
@@ -576,6 +920,17 @@ export default function ProductFormPage() {
                           </TableCell>
                           <TableCell>
                             <div className="flex items-center gap-1">
+                              {!isPending && (
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  onClick={() => openPrintLabels(rowId)}
+                                  aria-label="Imprimir etiqueta de esta variante"
+                                >
+                                  <Printer className="h-4 w-4" />
+                                </Button>
+                              )}
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -674,7 +1029,23 @@ export default function ProductFormPage() {
         onSave={handleSaveVariant}
         initial={editingVariant}
         isSaving={isSavingVariant}
+        defaultBarcode={editingVariant ? undefined : (scannedBarcode ?? undefined)}
       />
+
+      {/*
+        Etiquetas — se alimenta de `product.variants` (lo guardado) y no de
+        `variantsToShow`, para que el precio y el código impresos sean los que el
+        backend tiene y no un borrador sin guardar.
+      */}
+      {isEdit && product && (
+        <PrintLabelsDialog
+          open={printLabelsOpen}
+          onClose={() => { setPrintLabelsOpen(false); setPrintFocusVariantId(null) }}
+          productName={product.name}
+          variants={product.variants}
+          focusVariantId={printFocusVariantId}
+        />
+      )}
 
       {/* Confirm delete variant */}
       <ConfirmDialog
@@ -695,6 +1066,34 @@ export default function ProductFormPage() {
         onConfirm={handleDeleteImageConfirm}
         onCancel={() => setDeleteImageId(null)}
       />
+
+      {/* Quick-create catalog dialogs */}
+      {quickDialog === 'category' && (
+        <QuickCategoryDialog
+          onClose={() => setQuickDialog(null)}
+          onCreated={(id) => {
+            setValue('categoryId', String(id))
+            setValue('subcategoryId', '')
+          }}
+        />
+      )}
+      {quickDialog === 'subcategory' && (
+        <QuickSubcategoryDialog
+          categories={categories.data ?? []}
+          defaultCategoryId={selectedCategoryId ? Number(selectedCategoryId) : undefined}
+          onClose={() => setQuickDialog(null)}
+          onCreated={(id, categoryId) => {
+            setValue('categoryId', String(categoryId))
+            setValue('subcategoryId', String(id))
+          }}
+        />
+      )}
+      {quickDialog === 'brand' && (
+        <QuickBrandDialog
+          onClose={() => setQuickDialog(null)}
+          onCreated={(id) => setValue('brandId', String(id))}
+        />
+      )}
     </div>
   )
 }

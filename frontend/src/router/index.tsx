@@ -1,7 +1,8 @@
-import { createHashRouter, Navigate } from 'react-router-dom'
+import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { lazy, Suspense } from 'react'
 import { AdminRoute } from '@/components/custom/AdminRoute'
 import { NotAuthenticatedRoute } from '@/components/custom/NotAuthenticatedRoute'
+import { RequireRole } from '@/components/custom/RequireRole'
 
 const ShopLayout = lazy(() => import('@/shop/layouts/ShopLayout'))
 const AuthLayout = lazy(() => import('@/auth/layouts/AuthLayout'))
@@ -24,8 +25,10 @@ const InventoryPage = lazy(() => import('@/admin/pages/inventory/InventoryPage')
 const DiscountsPage = lazy(() => import('@/admin/pages/discounts/DiscountsPage'))
 const UsersPage = lazy(() => import('@/admin/pages/users/UsersPage'))
 const ReportsPage = lazy(() => import('@/admin/pages/reports/ReportsPage'))
+const CustomersListPage = lazy(() => import('@/admin/pages/customers/CustomersListPage'))
+const CustomerDetailPage = lazy(() => import('@/admin/pages/customers/CustomerDetailPage'))
 
-export const router = createHashRouter([
+export const router = createBrowserRouter([
   {
     path: '/',
     element: (
@@ -100,30 +103,6 @@ export const router = createHashRouter([
         ),
       },
       {
-        path: 'products',
-        element: (
-          <Suspense fallback={null}>
-            <ProductsListPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: 'products/new',
-        element: (
-          <Suspense fallback={null}>
-            <ProductFormPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: 'products/:id/edit',
-        element: (
-          <Suspense fallback={null}>
-            <ProductFormPage />
-          </Suspense>
-        ),
-      },
-      {
         path: 'sales/new',
         element: (
           <Suspense fallback={null}>
@@ -140,14 +119,6 @@ export const router = createHashRouter([
         ),
       },
       {
-        path: 'sales',
-        element: (
-          <Suspense fallback={null}>
-            <SalesListPage />
-          </Suspense>
-        ),
-      },
-      {
         path: 'sales/:id',
         element: (
           <Suspense fallback={null}>
@@ -156,26 +127,18 @@ export const router = createHashRouter([
         ),
       },
       {
-        path: 'categories',
+        path: 'customers',
         element: (
           <Suspense fallback={null}>
-            <CategoriesPage />
+            <CustomersListPage />
           </Suspense>
         ),
       },
       {
-        path: 'subcategories',
+        path: 'customers/:id',
         element: (
           <Suspense fallback={null}>
-            <SubcategoriesPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: 'brands',
-        element: (
-          <Suspense fallback={null}>
-            <BrandsPage />
+            <CustomerDetailPage />
           </Suspense>
         ),
       },
@@ -187,29 +150,91 @@ export const router = createHashRouter([
           </Suspense>
         ),
       },
+      // Solo ADMIN: un cajero que escriba la URL ve "Acceso restringido" (el backend también lo rechaza)
       {
-        path: 'discounts',
-        element: (
-          <Suspense fallback={null}>
-            <DiscountsPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: 'users',
-        element: (
-          <Suspense fallback={null}>
-            <UsersPage />
-          </Suspense>
-        ),
-      },
-      {
-        path: 'reports',
-        element: (
-          <Suspense fallback={null}>
-            <ReportsPage />
-          </Suspense>
-        ),
+        element: <RequireRole roles={['ADMIN']} />,
+        children: [
+          {
+            path: 'products',
+            element: (
+              <Suspense fallback={null}>
+                <ProductsListPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'products/new',
+            element: (
+              <Suspense fallback={null}>
+                <ProductFormPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'products/:id/edit',
+            element: (
+              <Suspense fallback={null}>
+                <ProductFormPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'sales',
+            element: (
+              <Suspense fallback={null}>
+                <SalesListPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'categories',
+            element: (
+              <Suspense fallback={null}>
+                <CategoriesPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'subcategories',
+            element: (
+              <Suspense fallback={null}>
+                <SubcategoriesPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'brands',
+            element: (
+              <Suspense fallback={null}>
+                <BrandsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'discounts',
+            element: (
+              <Suspense fallback={null}>
+                <DiscountsPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'users',
+            element: (
+              <Suspense fallback={null}>
+                <UsersPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: 'reports',
+            element: (
+              <Suspense fallback={null}>
+                <ReportsPage />
+              </Suspense>
+            ),
+          },
+        ],
       },
     ],
   },

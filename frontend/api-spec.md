@@ -22,9 +22,10 @@
 12. [Módulo: Descuentos](#módulo-descuentos)
 13. [Módulo: Inventario](#módulo-inventario)
 14. [Módulo: Ventas](#módulo-ventas)
-15. [Módulo: Reportes](#módulo-reportes)
-16. [Módulo: Image Service](#módulo-image-service)
-17. [Tipos y Enums](#tipos-y-enums)
+15. [Módulo: Clientes](#módulo-clientes)
+16. [Módulo: Reportes](#módulo-reportes)
+17. [Módulo: Image Service](#módulo-image-service)
+18. [Tipos y Enums](#tipos-y-enums)
 
 ---
 
@@ -55,7 +56,10 @@ Authorization: Bearer <token>
 - `POST /api/v1/auth/login`
 - `GET /api/v1/auth/validate`
 - `GET /api/v1/public/products`
+- `GET /api/v1/public/products/filters`
 - `GET /api/v1/public/products/{id}`
+- `GET /api/v1/public/availability` (inventory-service)
+- `GET /api/v1/public/share/products/{id}` (HTML para vistas previas)
 - `GET /api/v1/public/categories`
 - `GET /api/v1/public/brands`
 - `GET /api/v1/images`
@@ -356,9 +360,13 @@ Busca y lista productos del catálogo con filtros opcionales.
 | `subcategoryId` | integer | Filtrar por subcategoría |
 | `categoryId` | integer | Filtrar por categoría |
 | `brandId` | integer | Filtrar por marca |
-| `search` | string | Búsqueda por nombre |
+| `search` | string | Búsqueda en nombre, marca y subcategoría (`%` y `_` se tratan como texto) |
+| `sizes` | string | Tallas separadas por coma (`S,M`) |
+| `colors` | string | Colores separados por coma (`Rojo,Azul`). Con `sizes`, deben coincidir en la **misma variante activa** |
+| `minPrice` / `maxPrice` | number | Rango sobre el precio base (sin descuento) |
 | `page` | integer | Número de página (base 0) |
-| `size` | integer | Cantidad por página (default 20) |
+| `size` | integer | Cantidad por página (default 20, máx. 60) |
+| `sort` | string | `createdAt`, `basePrice` o `name` + `,asc`/`,desc`. Otros campos se ignoran. Default `createdAt,desc` |
 
 **Response `200 OK`:**
 
@@ -369,6 +377,8 @@ Busca y lista productos del catálogo con filtros opcionales.
       "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
       "name": "Camiseta Básica",
       "basePrice": 25000.00,
+      "finalPrice": 20000.00,
+      "discount": { "name": "Temporada", "type": "PERCENTAGE", "value": 20 },
       "subcategoryId": 3,
       "subcategoryName": "Camisetas",
       "brandId": 1,
@@ -397,6 +407,28 @@ Busca y lista productos del catálogo con filtros opcionales.
 |-------|------|-------------|
 | `primaryImageUrl` | string \| null | URL de la imagen marcada como principal; si ninguna es principal, la primera por `displayOrder`; `null` si el producto no tiene imágenes |
 | `images` | array | Lista completa de imágenes ordenadas por `displayOrder` |
+| `finalPrice` | number | `basePrice` con el descuento vigente aplicado; igual a `basePrice` si no hay descuento |
+| `discount` | object \| null | Descuento vigente de mayor prioridad (producto > subcategoría > categoría > global): `name`, `type` (`PERCENTAGE`/`FIXED`), `value` |
+
+> En `GET /api/v1/products` (admin) estos campos siempre vienen sin descuento (`finalPrice = basePrice`, `discount = null`).
+
+---
+
+### GET /api/v1/public/products/filters
+
+Opciones para armar los filtros del catálogo; solo considera productos y variantes activos. Cacheado (se invalida al modificar productos).
+
+```json
+{
+  "sizes": ["XS", "S", "M", "L", "XL", "28", "30"],
+  "colors": ["Azul", "Negro", "Rojo"],
+  "minPrice": 149.90,
+  "maxPrice": 1299.00,
+  "subcategories": [{ "id": 1, "name": "Blusas", "categoryId": 1 }]
+}
+```
+
+Tallas en orden natural (letras XXS→4XL, luego numéricas, luego el resto). `subcategories` solo incluye las activas con al menos un producto activo.
 
 ---
 
@@ -414,6 +446,7 @@ Obtiene el detalle completo de un producto.
   "name": "Camiseta Básica",
   "description": "Camiseta de algodón 100%",
   "basePrice": 25000.00,
+  "finalPrice": 20000.00,
   "subcategoryId": 3,
   "subcategoryName": "Camisetas",
   "categoryId": 1,
@@ -421,6 +454,7 @@ Obtiene el detalle completo de un producto.
   "brandId": 1,
   "brandName": "Nike",
   "active": true,
+  "discount": { "name": "Temporada", "type": "PERCENTAGE", "value": 20 },
   "variants": [
     {
       "id": "a1b2c3d4-...",
@@ -430,6 +464,7 @@ Obtiene el detalle completo de un producto.
       "barcode": null,
       "priceOverride": null,
       "effectivePrice": 25000.00,
+      "finalPrice": 20000.00,
       "active": true
     }
   ],
@@ -445,6 +480,57 @@ Obtiene el detalle completo de un producto.
   "updatedAt": "2026-04-15T12:00:00Z"
 }
 ```
+
+`variants[].finalPrice` es `effectivePrice` (que ya considera `priceOverride`) con el descuento vigente aplicado.
+
+---
+
+## Módulo: Enlaces para compartir (product-service)
+
+### GET /api/v1/public/share/products/{id}
+
+Devuelve **HTML** (no JSON) con meta tags Open Graph/Twitter del producto (nombre, foto principal, precio con descuento) y una redirección inmediata a `{PUBLIC_SITE_URL}/products/{id}`. Sirve para que WhatsApp, Facebook, etc. muestren la vista previa del producto, ya que no ejecutan JavaScript.  
+**Autenticación requerida:** No · `Cache-Control: public, max-age=300`
+
+El frontend lo expone como **`/p/{id}`** (nginx en producción, proxy de Vite en desarrollo); es el enlace que usan los botones "Compartir" y "Preguntar por WhatsApp".
+
+| Config (product-service) | Env | Default |
+|---|---|---|
+| `app.store-name` | `STORE_NAME` | `TotalModa` |
+| `app.public-site-url` | `PUBLIC_SITE_URL` | vacío → redirección relativa y sin `og:url` |
+
+**Errores:** producto inexistente o inactivo → `404` con HTML que redirige a `/products` (`noindex`).
+
+---
+
+## Módulo: Disponibilidad pública (inventory-service)
+
+### GET /api/v1/public/availability
+
+Indica si cada variante tiene stock, **sin exponer la cantidad exacta**. Lo usa el detalle de producto del catálogo para marcar tallas/colores agotados y "últimas piezas".  
+**Autenticación requerida:** No
+
+**Query params:**
+
+| Param | Tipo | Descripción |
+|-------|------|-------------|
+| `variantIds` | UUID[] | Requerido. Lista separada por comas, máximo 100 |
+
+**Response `200 OK`** (mismo orden que se pidió, sin duplicados):
+
+```json
+[
+  { "variantId": "a1b2c3d4-...", "available": true,  "lowStock": true },
+  { "variantId": "e5f6a7b8-...", "available": false, "lowStock": false }
+]
+```
+
+| Campo | Descripción |
+|-------|-------------|
+| `available` | `true` si hay al menos 1 pieza. Una variante sin registro de stock se reporta como agotada |
+| `lowStock` | `true` si hay stock pero `≤ app.inventory.low-stock-threshold` (default 2) |
+
+**Errores:** `400` si `variantIds` falta, está vacío, tiene UUIDs inválidos o más de 100 elementos.
 
 ---
 
@@ -856,6 +942,19 @@ Lista variantes de un producto.
 
 ---
 
+### GET /api/v1/variants/search
+
+Búsqueda para la consulta de inventario: nombre de producto o SKU (contiene, sin distinguir mayúsculas; `%` y `_` como texto) o código de barras **exacto**. Incluye variantes y productos inactivos (campo `active`). Orden: nombre de producto, SKU.  
+**Rol:** Cualquiera autenticado
+
+**Query params:** `q` (requerido), `page` (default 0), `size` (default 20, máx. 50)
+
+**Response `200 OK`:** `Page<VariantSearchResponse>` (`id`, `sku`, `size`, `color`, `effectivePrice`, `active`, `productId`, `productName`, `basePrice`).
+
+> Distinto de `GET /api/v1/products/variants/search` (POS), que solo busca por nombre y solo variantes activas.
+
+---
+
 ### GET /api/v1/variants/{id}
 
 Obtiene una variante por ID.  
@@ -1127,7 +1226,7 @@ Base path: `/api/v1/inventory/stocks`
 ### GET /api/v1/inventory/stocks
 
 Lista paginada de todos los stocks.  
-**Rol:** Solo `ADMIN`
+**Rol:** `ADMIN` o `CAJERO` (el cajero solo consulta; ajustar e historial siguen siendo solo `ADMIN`)
 
 **Query params:** `page`, `size`, `sort`
 
@@ -1152,6 +1251,19 @@ Lista paginada de todos los stocks.
   "empty": false
 }
 ```
+
+---
+
+### GET /api/v1/inventory/stocks/by-variants
+
+Stock de varias variantes en una sola llamada (lo usa la búsqueda del inventario).  
+**Rol:** `ADMIN` o `CAJERO`
+
+**Query params:** `variantIds` — UUIDs separados por coma (1 a 100).
+
+**Response `200 OK`:** `StockResponse[]` (mismo formato que el listado). Las variantes sin registro de stock no se incluyen; el frontend las muestra con cantidad 0.
+
+**Errores:** `400` si la lista está vacía o tiene más de 100 elementos.
 
 ---
 
@@ -1260,14 +1372,16 @@ Crea una nueva venta en estado `DRAFT`.
 ```json
 {
   "paymentMethod": "CASH",
-  "notes": "Cliente frecuente"
+  "notes": "Cliente frecuente",
+  "customerId": null
 }
 ```
 
 | Campo | Tipo | Requerido | Opciones |
 |-------|------|-----------|----------|
-| `paymentMethod` | string | Sí | `CASH`, `CARD`, `CHECK` |
+| `paymentMethod` | string | Sí | `CASH`, `CARD`, `TRANSFER`, `MIXED` |
 | `notes` | string | No | — |
+| `customerId` | UUID | No | Requerido más adelante en `/complete` si la venta termina siendo (parcial o totalmente) a crédito — ver [Módulo: Clientes](#módulo-clientes) |
 
 **Response `201 Created`:** `SaleResponse`
 
@@ -1287,6 +1401,9 @@ Obtiene el detalle de una venta.
   "paymentMethod": "CASH",
   "status": "DRAFT",
   "totalAmount": 75000.00,
+  "customerId": null,
+  "creditAmount": null,
+  "refundAmount": null,
   "notes": "Cliente frecuente",
   "items": [
     {
@@ -1379,11 +1496,23 @@ Completa una venta: descuenta stock, fija precios en snapshot, emite ticket.
 
 > La venta debe tener al menos un ítem y stock suficiente para completarse.
 
-**Response `200 OK`:** `SaleResponse` (con `status: "COMPLETED"`)
+**Request body (opcional):**
+
+```json
+{
+  "creditAmount": 20000.00
+}
+```
+
+| Campo | Tipo | Requerido | Descripción |
+|-------|------|-----------|-------------|
+| `creditAmount` | decimal | No | Monto de esta venta que queda a crédito ("fiado"). Se decide aquí (no al crear el DRAFT) porque el total recién se conoce en este punto. Si es menor al total, el resto se asume pagado por `paymentMethod`. Requiere que la venta tenga `customerId` (fijado en `POST /api/v1/sales`). Si se omite o es `0`, la venta se completa sin crédito, igual que hoy. |
+
+**Response `200 OK`:** `SaleResponse` (con `status: "COMPLETED"`, `creditAmount` reflejado si aplica)
 
 **Errores:**
-- `422` — Stock insuficiente en alguna variante
-- `409` — La venta no está en estado `DRAFT`
+- `422` — Stock insuficiente en alguna variante, o crédito insuficiente en el cliente (`creditLimit` excedido en customer-service)
+- `409` — La venta no está en estado `DRAFT`, o `creditAmount > 0` sin `customerId` en la venta, o `creditAmount` mayor al total
 
 ---
 
@@ -1398,10 +1527,258 @@ Cancela una venta en estado `DRAFT`.
 
 ### POST /api/v1/sales/{id}/return
 
-Devuelve una venta completada: devuelve el stock a inventario.  
+Devuelve una venta completada: devuelve el stock a inventario. Si la venta era (parcial o totalmente) a crédito, además revierte el cargo en customer-service.  
 **Rol:** Solo `ADMIN`
 
-**Response `200 OK`:** `SaleResponse` (con `status: "RETURNED"`)
+**Response `200 OK`:** `SaleResponse` (con `status: "RETURNED"`, `refundAmount` reflejado si aplica)
+
+> **Devolución de ventas a crédito — regla de negocio:** dado `sale.creditAmount` (lo que quedó fiado) y el saldo pendiente del cliente en ese momento (`customer.currentBalance`):
+> - `montoAnulado = min(creditAmount, currentBalance)` — la porción que el cliente aún no había pagado; se anula del saldo (nunca queda negativo).
+> - `montoReembolso = creditAmount - montoAnulado` — la porción que el cliente sí había pagado; la tienda se la reembolsa en efectivo (queda fuera del ledger de crédito, es una acción de caja) y se refleja en `SaleResponse.refundAmount`.
+>
+> Ejemplo: venta de $100 a crédito, el cliente ya abonó $60 (saldo pendiente $40). Al devolver: se anulan los $40 pendientes (saldo del cliente pasa a $0) y se reportan $60 a reembolsar en efectivo. Si no había pagado nada, `refundAmount` es $0 (todo se anula). Si ya había pagado todo, `refundAmount` es el monto completo (nada que anular en el ledger).
+
+---
+
+## Módulo: Clientes
+
+Base path: `/api/v1/customers`  
+**Autenticación requerida:** Sí
+
+Directorio de clientes y ledger de crédito ("fiado"). El saldo (`currentBalance`) es un valor derivado del historial de movimientos — nunca se edita directamente, solo a través de cargos, pagos o ajustes.
+
+---
+
+### POST /api/v1/customers
+
+Crea un cliente.  
+**Rol:** `ADMIN`, `CAJERO`
+
+**Request body:**
+
+```json
+{
+  "fullName": "María Pérez",
+  "documentId": "1234567890",
+  "phone": "3001234567",
+  "email": "maria@example.com",
+  "creditLimit": 500000.00
+}
+```
+
+| Campo | Tipo | Requerido | Descripción |
+|-------|------|-----------|-------------|
+| `fullName` | string | Sí | — |
+| `documentId` | string | No | Único si se provee |
+| `phone` | string | No | — |
+| `email` | string | No | Formato válido |
+| `creditLimit` | decimal | No | `null` = sin tope de crédito |
+
+**Response `201 Created`:** `CustomerResponse`
+
+---
+
+### GET /api/v1/customers
+
+Busca/lista clientes activos (paginado).  
+**Rol:** `ADMIN`, `CAJERO`
+
+**Query params:** `search` (nombre o documento), `page`, `size`
+
+**Response `200 OK`:** `Page<CustomerResponse>`
+
+---
+
+### GET /api/v1/customers/{id}
+
+Detalle de un cliente, incluye `currentBalance`.  
+**Rol:** `ADMIN`, `CAJERO`
+
+**Response `200 OK`:**
+
+```json
+{
+  "id": "customer-uuid-...",
+  "fullName": "María Pérez",
+  "documentId": "1234567890",
+  "phone": "3001234567",
+  "email": "maria@example.com",
+  "active": true,
+  "creditLimit": 500000.00,
+  "currentBalance": 120000.00,
+  "createdAt": "2026-06-01T10:00:00Z",
+  "updatedAt": "2026-07-01T15:30:00Z"
+}
+```
+
+---
+
+### PUT /api/v1/customers/{id}
+
+Edita datos del cliente, incluido `creditLimit`.  
+**Rol:** Solo `ADMIN`
+
+**Request body:** igual que `POST /api/v1/customers`
+
+**Response `200 OK`:** `CustomerResponse`
+
+---
+
+### DELETE /api/v1/customers/{id}
+
+Desactiva el cliente (soft delete, `active = false`). El historial de movimientos se conserva.  
+**Rol:** Solo `ADMIN`
+
+**Response `204 No Content`**
+
+---
+
+### POST /api/v1/customers/{id}/credit-charges
+
+Registra un cargo a crédito. **Solo interno:** lo invoca `sales-service` al completar una venta con `creditAmount > 0`. Desde el gateway responde `404`, y el servicio exige el header `X-Internal-Call: true` (que el gateway elimina de las peticiones externas), para que no se pueda generar deuda sin una venta. Para correcciones manuales usar `POST /adjustments` (solo `ADMIN`).  
+**Rol:** `ADMIN`, `CAJERO` (propagado por `sales-service`)
+
+**Request body:**
+
+```json
+{
+  "saleId": "sale-uuid-...",
+  "amount": 20000.00
+}
+```
+
+**Response `201 Created`:** `CreditMovementResponse`
+
+**Errores:**
+- `422` — El cargo excede el `creditLimit` del cliente
+- `409` — El cliente está inactivo
+
+---
+
+### POST /api/v1/customers/{id}/credit-reversals
+
+Revierte (total o parcialmente) el cargo de una venta a crédito cuando se devuelve la venta. **Solo interno:** lo invoca `sales-service` al procesar `POST /api/v1/sales/{id}/return` sobre una venta con `creditAmount > 0`; mismas restricciones que `credit-charges`.  
+**Rol:** `ADMIN`, `CAJERO` (propagado por `sales-service`)
+
+**Request body:**
+
+```json
+{
+  "saleId": "sale-uuid-...",
+  "amount": 100000.00
+}
+```
+
+`amount` es el `creditAmount` original de la venta (no el saldo pendiente — el cálculo de cuánto se anula vs. cuánto se reembolsa lo hace el servidor).
+
+**Response `201 Created`:**
+
+```json
+{
+  "customerId": "customer-uuid-...",
+  "saleId": "sale-uuid-...",
+  "reversedAmount": 40000.00,
+  "refundAmount": 60000.00,
+  "newBalance": 0.00,
+  "movementId": "movement-uuid-..."
+}
+```
+
+| Campo | Descripción |
+|-------|-------------|
+| `reversedAmount` | Porción del cargo que aún no se había pagado; se anuló del saldo del cliente (`min(amount, saldo antes de la reversa)`) |
+| `refundAmount` | Porción que el cliente ya había pagado; la tienda debe reembolsarla en efectivo — no toca el ledger de crédito |
+| `movementId` | `null` si `reversedAmount` es `0` (no queda nada que anular en el ledger, ej. cliente ya había pagado todo) |
+
+> Este endpoint es idempotente por `customerId` + `saleId`: si `sales-service` reintenta la llamada (ej. timeout), no se duplica el movimiento en el ledger — se devuelve el resultado ya persistido de la primera ejecución.
+
+---
+
+### POST /api/v1/customers/{id}/payments
+
+Registra un abono del cliente; reduce `currentBalance`.  
+**Rol:** `ADMIN`, `CAJERO`
+
+**Request body:**
+
+```json
+{
+  "amount": 50000.00,
+  "referenceNote": "Abono en efectivo"
+}
+```
+
+**Response `201 Created`:** `CreditMovementResponse`
+
+**Errores:**
+- `409` — El monto del abono excede el saldo actual del cliente
+
+---
+
+### POST /api/v1/customers/{id}/adjustments
+
+Ajuste manual del saldo (positivo aumenta la deuda, negativo la condona/reduce).  
+**Rol:** Solo `ADMIN`
+
+**Request body:**
+
+```json
+{
+  "amount": -15000.00,
+  "referenceNote": "Corrección de cobro duplicado"
+}
+```
+
+**Response `201 Created`:** `CreditMovementResponse`
+
+**Errores:**
+- `409` — El ajuste resultaría en un saldo negativo
+
+---
+
+### GET /api/v1/customers/{id}/balance
+
+Saldo actual y crédito disponible.  
+**Rol:** `ADMIN`, `CAJERO`
+
+**Response `200 OK`:**
+
+```json
+{
+  "customerId": "customer-uuid-...",
+  "currentBalance": 120000.00,
+  "creditLimit": 500000.00,
+  "availableCredit": 380000.00
+}
+```
+
+---
+
+### GET /api/v1/customers/{id}/movements
+
+Ledger paginado de movimientos (estado de cuenta), más reciente primero.  
+**Rol:** `ADMIN`, `CAJERO`
+
+**Query params:** `page`, `size`
+
+**Response `200 OK`:** `Page<CreditMovementResponse>`
+
+```json
+{
+  "content": [
+    {
+      "id": "movement-uuid-...",
+      "customerId": "customer-uuid-...",
+      "movementType": "CHARGE",
+      "amount": 20000.00,
+      "saleId": "sale-uuid-...",
+      "referenceNote": null,
+      "createdBy": "user-uuid-...",
+      "createdAt": "2026-07-01T15:30:00Z"
+    }
+  ]
+}
+```
 
 ---
 
@@ -1590,7 +1967,8 @@ Soft-delete de una imagen: marca `active = false` en base de datos. El objeto en
 |-------|-------------|
 | `CASH` | Efectivo |
 | `CARD` | Tarjeta |
-| `CHECK` | Cheque |
+| `TRANSFER` | Transferencia bancaria |
+| `MIXED` | Pago mixto (combinación de métodos) |
 
 ### SaleStatus
 | Valor | Descripción |
@@ -1612,6 +1990,14 @@ Soft-delete de una imagen: marca `active = false` en base de datos. El objeto en
 | `SALE_DECREMENT` | Decremento por venta completada |
 | `RETURN_INCREMENT` | Incremento por devolución |
 | `ADJUSTMENT` | Ajuste manual por admin |
+
+### CreditMovementType (Clientes)
+| Valor | Descripción |
+|-------|-------------|
+| `CHARGE` | Cargo por una venta a crédito ("fiado") |
+| `PAYMENT` | Abono del cliente, reduce el saldo |
+| `ADJUSTMENT` | Corrección manual del saldo (solo `ADMIN`); puede ser positiva o negativa |
+| `REVERSAL` | Anulación (total o parcial) de un `CHARGE` al devolver una venta a crédito |
 
 ### Role
 | Valor | Descripción |

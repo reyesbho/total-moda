@@ -9,6 +9,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
@@ -31,6 +32,19 @@ public class VariantController {
             @RequestParam @NotBlank(message = "productName must not be blank") String productName,
             @PageableDefault(size = 20, sort = "sku") Pageable pageable) {
         return variantService.searchByProductName(productName, pageable);
+    }
+
+    /**
+     * Consulta de inventario (ADMIN y CAJERO): nombre de producto, SKU o código de barras.
+     * Distinto de /products/variants/search (POS), que solo busca por nombre y solo variantes activas.
+     */
+    @GetMapping("/api/v1/variants/search")
+    public Page<VariantSearchResponse> searchForInventory(
+            @RequestParam @NotBlank(message = "q must not be blank") String q,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return variantService.searchForInventory(q,
+                PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 50)));
     }
 
     @GetMapping("/api/v1/products/{productId}/variants")

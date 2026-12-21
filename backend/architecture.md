@@ -12,8 +12,9 @@
 8. [sales-service](#sales-service)
 9. [report-service](#report-service)
 10. [image-service](#image-service)
-11. [Docker Compose — Definición de Servicios](#docker-compose)
-12. [Variables de Entorno — Referencia Completa](#variables-de-entorno)
+11. [customer-service](#customer-service)
+12. [Docker Compose — Definición de Servicios](#docker-compose)
+13. [Variables de Entorno — Referencia Completa](#variables-de-entorno)
 
 ---
 
@@ -68,6 +69,8 @@
                                    └─────────────────────────────────┘
 ```
 
+> Nota: el diagrama anterior no incluye `customer-service` (:8087) para no romper el alineado ASCII — ver la tabla siguiente, que es la referencia autoritativa.
+
 ### Tabla de puertos y prefijos de ruta
 
 | Servicio | Puerto | Prefijo Gateway | Schema DB |
@@ -80,6 +83,7 @@
 | sales-service | 8084 | `/api/v1/sales` | `sales` |
 | report-service | 8085 | `/api/v1/reports` | — (lee otros servicios) |
 | image-service | 8086 | `/api/v1/images` | `images` |
+| customer-service | 8087 | `/api/v1/customers` | `customers` |
 
 ---
 
@@ -714,6 +718,7 @@ spring:
 - Decremento atómico del stock al completar la venta (llama a inventory-service).
 - Gestión de devoluciones (`sales.returns`) e incremento de stock correspondiente.
 - Aplica lógica de descuentos (porcentaje o monto fijo) recibida desde product-service.
+- Ventas (parcial o totalmente) a crédito ("fiado"): `Sale.customerId` + `Sale.creditAmount` (nullable). El monto a crédito se decide en `/complete` (una vez conocido el total), no al crear el DRAFT. Carga la deuda en customer-service dentro de la misma transacción local, con compensación de stock si el cargo falla.
 
 ### Dependencias Maven
 
@@ -769,7 +774,8 @@ com.totalmoda.sales
 │   └── TicketNumberService.java    # generateTicketNumber (secuencia atómica)
 ├── client/
 │   ├── ProductServiceClient.java   # OpenFeign → product-service
-│   └── InventoryServiceClient.java # OpenFeign → inventory-service
+│   ├── InventoryServiceClient.java # OpenFeign → inventory-service
+│   └── CustomerServiceClient.java  # OpenFeign → customer-service (cargo de crédito)
 ├── repository/
 │   ├── SaleRepository.java
 │   ├── SaleItemRepository.java
@@ -842,6 +848,17 @@ public interface InventoryServiceClient {
 }
 ```
 
+#### CustomerServiceClient
+
+```java
+@FeignClient(name = "customer-service", url = "${services.customer-service.url}")
+public interface CustomerServiceClient {
+
+    @PostMapping("/api/v1/customers/{id}/credit-charges")
+    void charge(@PathVariable("id") UUID customerId, @RequestBody CreditChargeRequest request);
+}
+```
+
 ### Flujos de comunicación inter-servicio
 
 #### Flujo: Completar venta
@@ -857,8 +874,11 @@ sales-service (PATCH /sales/{id}/complete)
   │
   ├─► [Transacción local] persiste sale_items con snapshot + calcula totales
   │
-  └─► inventory-service (POST /stocks/decrement) × N ítems
-          → decrementa stock; si falla → rollback local + respuesta 409
+  ├─► inventory-service (POST /stocks/decrement) × N ítems
+  │       → decrementa stock; si falla → rollback local + respuesta 409
+  │
+  └─► [si creditAmount > 0] customer-service (POST /customers/{id}/credit-charges)
+          → carga la deuda; si falla → compensa (increment de stock ya decrementado) + rollback local
 ```
 
 #### Flujo: Registrar devolución
@@ -892,6 +912,8 @@ services:
     url: http://product-service:8082
   inventory-service:
     url: http://inventory-service:8083
+  customer-service:
+    url: http://customer-service:8087
 
 feign:
   client:
@@ -907,6 +929,9 @@ resilience4j:
         sliding-window-size: 10
         failure-rate-threshold: 50
       inventory-service:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+      customer-service:
         sliding-window-size: 10
         failure-rate-threshold: 50
 ```
@@ -1128,7 +1153,143 @@ aws:
 
 ---
 
-## 11. Docker Compose — Definición de Servicios
+## 11. customer-service
+
+### Responsabilidad y límites
+
+- Directorio de clientes (`customers.customers`) y ledger inmutable de crédito ("fiado") en `customers.customer_credit_movements`.
+- El saldo (`current_balance`) es un campo cache derivado del ledger, actualizado transaccionalmente junto con cada movimiento — la fuente de verdad es el ledger, nunca el campo cache.
+- Tipos de movimiento: `CHARGE` (cargo de una venta a crédito), `PAYMENT` (abono del cliente), `ADJUSTMENT` (corrección manual, solo ADMIN).
+- `sales-service` invoca `POST /api/v1/customers/{id}/credit-charges` vía Feign dentro de la misma transacción local de `SaleService.complete()`, extendiendo la saga de cierre de venta con un tercer participante (ver architecture.md §8 y CLAUDE.md patrón 6).
+- Locking pesimista (`CustomerRepository.findByIdForUpdate`, `PESSIMISTIC_WRITE`) sobre la fila `Customer` antes de cualquier operación de crédito, para evitar condiciones de carrera cuando dos cajeros cargan/cobran al mismo cliente simultáneamente — mismo patrón que `StockRepository` en inventory-service.
+- `creditLimit` es opcional (nullable); si está definido, un `CHARGE` que lo supere lanza `InsufficientCreditException` (422).
+
+### Dependencias Maven
+
+```xml
+<dependencies>
+    <dependency>
+        <groupId>org.springframework.cloud</groupId>
+        <artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-web</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-data-jpa</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-security</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-actuator</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.flywaydb</groupId>
+        <artifactId>flyway-core</artifactId>
+    </dependency>
+    <dependency>
+        <groupId>org.postgresql</groupId>
+        <artifactId>postgresql</artifactId>
+        <scope>runtime</scope>
+    </dependency>
+</dependencies>
+```
+
+### Estructura de paquetes
+
+```
+com.totalmoda.customer
+├── config/
+│   ├── JpaConfig.java                      # search_path=customers
+│   └── SecurityConfig.java                 # GatewayHeaderAuthFilter
+├── filter/
+│   ├── GatewayHeaderAuthFilter.java
+│   └── MdcTraceFilter.java
+├── controller/
+│   ├── CustomerController.java             # CRUD de clientes
+│   └── CustomerCreditController.java       # charge, payments, adjustments, balance, movements
+├── service/
+│   ├── CustomerService.java                # create, update, search, deactivate
+│   └── CustomerCreditService.java          # charge/registerPayment/adjust con locking pesimista
+├── repository/
+│   ├── CustomerRepository.java             # findByIdForUpdate (PESSIMISTIC_WRITE), search
+│   └── CustomerCreditMovementRepository.java
+├── entity/
+│   ├── Customer.java                       # @Table(schema="customers", name="customers")
+│   ├── CustomerCreditMovement.java         # ledger inmutable, updatable=false
+│   └── CreditMovementType.java             # CHARGE | PAYMENT | ADJUSTMENT
+├── dto/
+│   ├── request/
+│   │   ├── CreateCustomerRequest.java
+│   │   ├── UpdateCustomerRequest.java
+│   │   ├── CreditChargeRequest.java
+│   │   ├── CreditPaymentRequest.java
+│   │   └── CreditAdjustmentRequest.java
+│   └── response/
+│       ├── CustomerResponse.java
+│       ├── CreditMovementResponse.java
+│       └── CustomerBalanceResponse.java
+└── exception/
+    ├── GlobalExceptionHandler.java
+    ├── ResourceNotFoundException.java      # 404
+    ├── InsufficientCreditException.java    # 422 — excede creditLimit
+    └── InvalidCreditOperationException.java # 409 — cliente inactivo, pago > saldo, etc.
+```
+
+### Endpoints REST
+
+| Método | Ruta | Auth | Rol | Descripción |
+|--------|------|------|-----|-------------|
+| POST | `/api/v1/customers` | Sí | ADMIN, CAJERO | Crea cliente |
+| GET | `/api/v1/customers` | Sí | ADMIN, CAJERO | Busca/lista clientes activos (paginado, filtro por nombre o documento) |
+| GET | `/api/v1/customers/{id}` | Sí | ADMIN, CAJERO | Detalle de cliente (incluye `currentBalance`) |
+| PUT | `/api/v1/customers/{id}` | Sí | ADMIN | Edita datos del cliente / `creditLimit` |
+| DELETE | `/api/v1/customers/{id}` | Sí | ADMIN | Soft delete (`active = false`) |
+| POST | `/api/v1/customers/{id}/credit-charges` | Sí | ADMIN, CAJERO | Cargo de una venta a crédito (invocado por sales-service vía Feign dentro de la saga de `complete()`) |
+| POST | `/api/v1/customers/{id}/payments` | Sí | ADMIN, CAJERO | Registra un abono, reduce `currentBalance` |
+| POST | `/api/v1/customers/{id}/adjustments` | Sí | ADMIN | Ajuste manual del saldo (positivo o negativo) |
+| GET | `/api/v1/customers/{id}/balance` | Sí | ADMIN, CAJERO | Saldo actual + crédito disponible |
+| GET | `/api/v1/customers/{id}/movements` | Sí | ADMIN, CAJERO | Ledger paginado de movimientos (estado de cuenta) |
+
+### OpenFeign clients consumidos
+
+Ninguno. customer-service no llama a otros servicios — es consumido por `sales-service` (cargo de crédito) y, a futuro, por `report-service` (reporte de cartera / cuentas por cobrar).
+
+### Configuración clave (application.yml)
+
+```yaml
+spring:
+  application:
+    name: customer-service
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/${DB_NAME:totalmoda}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+    hikari:
+      connection-init-sql: SET search_path TO customers
+  jpa:
+    properties:
+      hibernate:
+        default_schema: customers
+  flyway:
+    schemas: customers
+
+server:
+  port: ${SERVER_PORT:8087}
+```
+
+---
+
+## 12. Docker Compose — Definición de Servicios
 
 ```yaml
 # Nombres de servicios y variables de entorno clave
@@ -1237,28 +1398,41 @@ services:
       AWS_BUCKET_NAME: ${AWS_BUCKET_NAME:-totalmoda-images}
     depends_on:
       - postgres
+
+  customer-service:
+    build: ./customer-service
+    ports:
+      - "8087:8087"
+    environment:
+      DB_HOST: postgres
+      DB_NAME: totalmoda
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+    depends_on:
+      - postgres
 ```
 
 ---
 
-## 12. Variables de Entorno — Referencia Completa
+## 13. Variables de Entorno — Referencia Completa
 
 | Variable | Usado en | Descripción | Valor ejemplo |
 |----------|----------|-------------|---------------|
 | `EUREKA_HOST` | todos los servicios | Host del servidor Eureka | `eureka-server` |
 | `EUREKA_HOSTNAME` | eureka-server | Hostname propio del servidor Eureka | `eureka-server` |
-| `DB_HOST` | auth, product, inventory, sales, image | Host de PostgreSQL | `postgres` |
-| `DB_NAME` | auth, product, inventory, sales, image | Nombre de la base de datos | `totalmoda` |
-| `DB_USER` | auth, product, inventory, sales, image | Usuario de PostgreSQL | `totalmoda_user` |
-| `DB_PASSWORD` | auth, product, inventory, sales, image | Contraseña de PostgreSQL | *(secreto)* |
+| `DB_HOST` | auth, product, inventory, sales, image, customer | Host de PostgreSQL | `postgres` |
+| `DB_NAME` | auth, product, inventory, sales, image, customer | Nombre de la base de datos | `totalmoda` |
+| `DB_USER` | auth, product, inventory, sales, image, customer | Usuario de PostgreSQL | `totalmoda_user` |
+| `DB_PASSWORD` | auth, product, inventory, sales, image, customer | Contraseña de PostgreSQL | *(secreto)* |
 | `JWT_SECRET` | gateway, auth | Clave HMAC-SHA256 para firmar/verificar JWT (min 32 chars) | *(secreto)* |
 | `JWT_EXPIRATION_MS` | auth | Tiempo de expiración del token en milisegundos | `86400000` |
 | `PRODUCT_SERVICE_URL` | sales | URL interna del product-service | `http://product-service:8082` |
 | `INVENTORY_SERVICE_URL` | sales, report | URL interna del inventory-service | `http://inventory-service:8083` |
 | `SALES_SERVICE_URL` | report | URL interna del sales-service | `http://sales-service:8084` |
+| `CUSTOMER_SERVICE_URL` | sales, gateway | URL interna del customer-service | `http://customer-service:8087` |
 | `AUTH_SERVICE_URL` | gateway | URL interna del auth-service (validación JTI) | `http://auth-service:8081` |
 | `SPRING_PROFILES_ACTIVE` | todos | Perfil activo (`dev`, `prod`) | `prod` |
-| `SERVER_PORT` | cada servicio | Puerto de escucha (override opcional) | `8081`–`8086` |
+| `SERVER_PORT` | cada servicio | Puerto de escucha (override opcional) | `8081`–`8087` |
 | `AWS_ACCESS_KEY_ID` | image-service | Credencial de acceso a S3 | *(secreto)* |
 | `AWS_SECRET_ACCESS_KEY` | image-service | Credencial secreta de S3 | *(secreto)* |
 | `AWS_REGION` | image-service | Región del bucket S3 | `us-east-1` |

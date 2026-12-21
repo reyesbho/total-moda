@@ -17,13 +17,15 @@ export const SALE_STATUS_COLORS: Record<SaleStatus, string> = {
 export const PAYMENT_LABELS: Record<string, string> = {
   CASH: 'Efectivo',
   CARD: 'Tarjeta',
-  CHECK: 'Cheque',
+  TRANSFER: 'Transferencia',
+  MIXED: 'Mixto',
 }
 
 export const PAYMENT_COLORS: Record<string, string> = {
   CASH: 'bg-green-100 text-green-800',
   CARD: 'bg-blue-100 text-blue-800',
-  CHECK: 'bg-purple-100 text-purple-800',
+  TRANSFER: 'bg-purple-100 text-purple-800',
+  MIXED: 'bg-orange-100 text-orange-800',
 }
 
 export const SALE_STATUS_FILTER_OPTIONS: { value: SaleStatus | ''; label: string }[] = [

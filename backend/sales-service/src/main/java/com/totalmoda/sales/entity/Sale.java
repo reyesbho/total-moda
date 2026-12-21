@@ -39,6 +39,22 @@ public class Sale {
     @Column(name = "total_amount", precision = 12, scale = 2)
     private BigDecimal totalAmount;
 
+    // Cross-service reference — no FK. Null cuando la venta no es a credito.
+    @Column(name = "customer_id")
+    private UUID customerId;
+
+    // Cuanto del total quedo a credito. Permite pago mixto (parte efectivo +
+    // resto fiado): si es igual a totalAmount, la venta es 100% a credito.
+    // Null/cero cuando la venta no es a credito.
+    @Column(name = "credit_amount", precision = 12, scale = 2)
+    private BigDecimal creditAmount;
+
+    // Monto en efectivo a reembolsar al cliente si se devuelve una venta a
+    // credito con abonos previos (ver returnSale()). Null si la venta no es
+    // a credito; ZERO (no null) si es a credito pero no habia abonos.
+    @Column(name = "refund_amount", precision = 12, scale = 2)
+    private BigDecimal refundAmount;
+
     @Column(length = 500)
     private String notes;
 

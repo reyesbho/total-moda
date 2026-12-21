@@ -7,6 +7,7 @@ import com.totalmoda.inventory.dto.response.StockResponse;
 import com.totalmoda.inventory.entity.InventoryEntry;
 import com.totalmoda.inventory.entity.MovementType;
 import com.totalmoda.inventory.entity.Stock;
+import com.totalmoda.inventory.exception.BadRequestException;
 import com.totalmoda.inventory.exception.InsufficientStockException;
 import com.totalmoda.inventory.exception.ResourceNotFoundException;
 import com.totalmoda.inventory.repository.InventoryEntryRepository;
@@ -37,6 +38,15 @@ public class StockService {
         return stockRepository.findAll(pageable).map(StockResponse::from);
     }
 
+    @Transactional(readOnly = true)
+    public List<StockResponse> listByVariantIds(List<UUID> variantIds) {
+        List<UUID> ids = variantIds.stream().distinct().toList();
+        if (ids.isEmpty() || ids.size() > AvailabilityService.MAX_VARIANTS_PER_REQUEST) {
+            throw new BadRequestException("Between 1 and " + AvailabilityService.MAX_VARIANTS_PER_REQUEST + " variantIds are required");
+        }
+        return stockRepository.findAllByVariantIdIn(ids).stream().map(StockResponse::from).toList();
+    }
+
     public StockResponse getByVariantId(UUID variantId) {
         return StockResponse.from(findStockOrThrow(variantId));
     }
@@ -51,7 +61,13 @@ public class StockService {
         int delta = Math.abs(request.getQuantity() - stock.getQuantity());
 
         stock.setQuantity(request.getQuantity());
-        stockRepository.save(stock);
+        // saveAndFlush: @UpdateTimestamp only populates the in-memory entity
+        // when Hibernate executes the INSERT/UPDATE, which a plain save()
+        // defers until commit — without the flush, updatedAt would be null
+        // (new stock row) or stale (existing row) in this response. Use the
+        // returned entity, not the original reference, since save() returns a
+        // different managed instance for the merge (existing row) case.
+        Stock savedStock = stockRepository.saveAndFlush(stock);
 
         entryRepository.save(InventoryEntry.builder()
                 .variantId(request.getVariantId())
@@ -61,7 +77,7 @@ public class StockService {
                 .createdBy(createdBy)
                 .build());
 
-        return StockResponse.from(stock);
+        return StockResponse.from(savedStock);
     }
 
     @Transactional

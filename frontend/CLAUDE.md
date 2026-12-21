@@ -11,10 +11,11 @@ npm run lint       # ESLint (flat config)
 npm run preview    # Preview production build
 ```
 
-Before running the project, copy `.env.template` → `.env`:
-```bash
-VITE_API_URL=http://localhost:8080/api/v1
-```
+Before running the project, copy `.env.example` → `.env` (see the file for the `VITE_STORE_*` store info vars).
+Leave `VITE_API_URL` empty in development: Vite proxies `/api` and `/p/` to the gateway at `localhost:8080`.
+
+Production: `Dockerfile` + `nginx.conf` (served as `frontend` in `backend/docker-compose.yml` on port 3000).
+nginx serves the SPA with an `index.html` fallback (required by `createBrowserRouter`) and proxies `/api/` and `/p/{id}` to the gateway.
 
 No test runner is configured.
 
@@ -26,19 +27,19 @@ No test runner is configured.
 
 ```
 QueryClientProvider (staleTime 5 min, retry 1)
-  └── RouterProvider (hash-based router)
+  └── RouterProvider (createBrowserRouter)
         └── Toaster (sonner, top-right)
 ```
 
 ### Routing (`src/router/`)
 
-`createHashRouter` — all routes under `#/`:
+`createBrowserRouter` — clean URLs (`/products/123`). The server must fall back to `index.html` for unknown paths (see `nginx.conf`):
 
 | Prefix | Layout | Guard |
 |--------|--------|-------|
 | `/` | `ShopLayout` | Public |
 | `/auth` | `AuthLayout` | `NotAuthenticatedRoute` — redirects to `/admin` if already logged in |
-| `/admin` | `AdminLayout` | `AdminRoute` — redirects to `/auth/login` if not authenticated |
+| `/admin` | `AdminLayout` | `AdminRoute` — redirects to `/auth/login` if not authenticated (remembers the page in `state.from`; login returns there). Admin-only children are grouped under `RequireRole roles={['ADMIN']}` |
 | `*` | — | Redirects to `/` |
 
 Auth and Admin layouts are lazy-loaded (`React.lazy`).
@@ -84,14 +85,14 @@ logout(): Promise<void>
 checkAuth(): Promise<void>  // polls GET /api/v1/auth/me every 90s
 ```
 
-The Axios interceptor in `src/api/totalModa.api.ts` reads `token` from `localStorage` and injects `Authorization: Bearer` on every request automatically.
+The Axios interceptor in `src/api/totalModa.api.ts` reads `token` from `localStorage` and injects `Authorization: Bearer` on every request automatically. A response interceptor treats any 401 on a request that carried a token as an expired/revoked session: the auth store (registered via `onUnauthorized`) clears the session and shows a toast, and `AdminRoute` redirects to login.
 
 ### Roles
 
 | Role | Access |
 |------|--------|
 | `ADMIN` | Full access to all admin pages |
-| `CAJERO` | Dashboard, POS (new sale), own sales history, inventory (read-only) |
+| `CAJERO` | Dashboard, POS (new sale), own sales history, sale detail, customers (credit), inventory (read-only: the adjust button is hidden and `PUT /inventory/stocks/adjust` is ADMIN-only). Everything else is wrapped in `RequireRole` in `src/router/index.tsx` (keep it in sync with `AdminSidebar`) |
 
 ### Key shared utilities (`src/lib/utils.ts`)
 

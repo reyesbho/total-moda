@@ -15,6 +15,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -25,10 +26,18 @@ public class StockController {
     private final StockService stockService;
     private final InventoryEntryService entryService;
 
+    /** Consulta de stock: ADMIN y CAJERO (para responder "¿hay talla M?"). Ajustar sigue siendo solo ADMIN. */
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CAJERO')")
     public Page<StockResponse> listAll(@PageableDefault(size = 20) Pageable pageable) {
         return stockService.listAll(pageable);
+    }
+
+    /** Stock de varias variantes a la vez (búsqueda del inventario). Variantes sin registro no se incluyen. */
+    @GetMapping("/by-variants")
+    @PreAuthorize("hasAnyRole('ADMIN', 'CAJERO')")
+    public List<StockResponse> listByVariants(@RequestParam List<UUID> variantIds) {
+        return stockService.listByVariantIds(variantIds);
     }
 
     @GetMapping("/{variantId}")

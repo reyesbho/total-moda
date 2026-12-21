@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { useAuthStore } from '@/auth/store/auth.store'
@@ -10,6 +10,7 @@ interface AdminRouteProps {
 }
 
 export function AdminRoute({ children }: AdminRouteProps) {
+  const location = useLocation()
   const token = useAuthStore((s) => s.token)
   const user = useAuthStore((s) => s.user)
   const setUser = useAuthStore((s) => s.setUser)
@@ -33,9 +34,12 @@ export function AdminRoute({ children }: AdminRouteProps) {
     if (isError) onCheckFailed()
   }, [isError, onCheckFailed])
 
-  if (!token) return <Navigate to="/auth/login" replace />
+  // Recuerda la página actual para volver a ella después de iniciar sesión
+  const loginRedirect = <Navigate to="/auth/login" replace state={{ from: location.pathname + location.search }} />
 
-  if (isError) return <Navigate to="/auth/login" replace />
+  if (!token) return loginRedirect
+
+  if (isError) return loginRedirect
 
   if (isLoading && !user) {
     return (

@@ -36,14 +36,13 @@ const ProductsGrid: React.FC<ProductsGridProps> = ({
 }) => {
   if (isLoading) {
     return (
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-6 sm:gap-6">
         {Array.from({ length: 6 }).map((_, i) => (
           <SkeletonCard key={i} />
         ))}
       </div>
     )
   }
-  console.log(totalElements)
   if (!isLoading && totalElements === 0) {
     return (
       <div className="py-16 text-center text-muted-foreground">
@@ -56,7 +55,7 @@ const ProductsGrid: React.FC<ProductsGridProps> = ({
 
   return (
     <div className="space-y-8">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-6 sm:gap-6">
         {products.map((product) => (
           <ProductCard key={product.id} product={product} />
         ))}

@@ -4,6 +4,7 @@ import type { Sale, PaymentMethod } from '@/interfaces'
 interface CreateSaleBody {
   paymentMethod: PaymentMethod
   notes?: string
+  customerId?: string
 }
 
 export async function createSaleAction(body: CreateSaleBody): Promise<Sale> {

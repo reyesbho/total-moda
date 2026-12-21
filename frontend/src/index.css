@@ -80,3 +80,120 @@
 @theme {
   --font-montserrat: 'Montserrat Alternates', sans-serif;
 }
+
+/* ---------------------------------------------------------------------------
+   Etiquetas de producto — impresora térmica 50 x 30 mm
+   ---------------------------------------------------------------------------
+   Todo va en milímetros y no en clases de Tailwind porque el destino es papel
+   físico: el lector sólo resuelve el código si el módulo conserva su ancho real,
+   así que estas medidas no pueden depender del tamaño de fuente del navegador.
+   --------------------------------------------------------------------------- */
+
+/* Sólo existe para imprimir; en pantalla la vista previa clona `.tm-label` aparte. */
+#print-root {
+  display: none;
+}
+
+.tm-label {
+  box-sizing: border-box;
+  width: 50mm;
+  height: 30mm;
+  padding: 1.5mm 2mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4mm;
+  background: #fff;
+  color: #000;
+  font-family: Arial, Helvetica, sans-serif;
+  overflow: hidden;
+}
+
+/* Los textos se truncan en una línea: un nombre largo que haga wrap empuja el
+   símbolo fuera de los 30 mm y la etiqueta sale cortada. */
+.tm-label__name {
+  width: 100%;
+  text-align: center;
+  font-size: 2.6mm;
+  font-weight: 700;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-label__meta {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1.5mm;
+  font-size: 2mm;
+  line-height: 1.15;
+}
+
+.tm-label__variant,
+.tm-label__sku {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tm-label__sku {
+  flex-shrink: 0;
+  max-width: 45%;
+  opacity: 0.75;
+}
+
+.tm-label__code {
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 2.4mm;
+  letter-spacing: 0.35mm;
+  line-height: 1.15;
+}
+
+.tm-label__price {
+  font-size: 3.4mm;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+@media print {
+  /* Una etiqueta por página, sin márgenes: el rollo continuo no tiene dónde ponerlos. */
+  @page {
+    size: 50mm 30mm;
+    margin: 0;
+  }
+
+  /* La app entera desaparece y sólo queda el pliego de etiquetas. Es fiable porque
+     el Dialog de este proyecto renderiza en el árbol de React (no en un portal a
+     <body>), así que ocultar #root oculta también cualquier modal abierto. */
+  #root {
+    display: none !important;
+  }
+
+  #print-root {
+    display: block !important;
+  }
+
+  /* Sin esto los navegadores "ahorran tinta" y degradan el negro de las barras a un
+     gris que el lector ya no distingue del fondo. */
+  #print-root,
+  #print-root * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* El salto va después de cada etiqueta menos la última — si no, la impresora
+     expulsa una etiqueta en blanco al final de cada tirada. */
+  .tm-label {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  .tm-label:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}

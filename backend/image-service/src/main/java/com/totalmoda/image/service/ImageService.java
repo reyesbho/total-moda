@@ -75,7 +75,10 @@ public class ImageService {
                 .active(true)
                 .build();
 
-        Image saved = imageRepository.save(image);
+        // saveAndFlush: @CreationTimestamp only populates the in-memory entity
+        // when Hibernate executes the INSERT, which a plain save() defers until
+        // commit — without the flush, uploadedAt would be null in this response.
+        Image saved = imageRepository.saveAndFlush(image);
         log.info("Image uploaded. id={}, entityType={}, entityId={}, uploadedBy={}",
                 saved.getId(), entityType, entityId, uploadedBy);
         return ImageResponse.from(saved);

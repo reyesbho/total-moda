@@ -1,5 +1,6 @@
 package com.totalmoda.product.service;
 
+import com.totalmoda.product.config.EvictPublicCatalog;
 import com.totalmoda.product.dto.request.VariantRequest;
 import com.totalmoda.product.dto.response.BarcodeResponse;
 import com.totalmoda.product.dto.response.VariantDetailResponse;
@@ -16,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -62,6 +64,7 @@ public class VariantService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public VariantDetailResponse create(UUID productId, VariantRequest request) {
         var product = productService.findOrThrow(productId);
         if (variantRepository.existsBySku(request.getSku())) {
@@ -83,6 +86,7 @@ public class VariantService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public VariantDetailResponse update(UUID id, VariantRequest request) {
         Variant variant = findOrThrow(id);
         if (!variant.getSku().equals(request.getSku()) && variantRepository.existsBySku(request.getSku())) {
@@ -105,6 +109,7 @@ public class VariantService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public void delete(UUID id) {
         findOrThrow(id);
         variantRepository.deleteById(id);
@@ -114,6 +119,17 @@ public class VariantService {
     public Page<VariantSearchResponse> searchByProductName(String productName, Pageable pageable) {
         return variantRepository
                 .searchActiveByProductName(productName.trim(), pageable)
+                .map(VariantSearchResponse::from);
+    }
+
+    /** Búsqueda por nombre de producto, SKU o código de barras (consulta de inventario). */
+    @Transactional(readOnly = true)
+    public Page<VariantSearchResponse> searchForInventory(String query, Pageable pageable) {
+        String term = query.trim();
+        String escaped = term.toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+        return variantRepository
+                .searchForInventory("%" + escaped + "%", term, pageable)
                 .map(VariantSearchResponse::from);
     }
 

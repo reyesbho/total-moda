@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { Loader2 } from 'lucide-react'
 import axios from 'axios'
 import { useAuthStore } from '@/auth/store/auth.store'
+import { postLoginPath } from '@/auth/lib/redirect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -16,6 +17,7 @@ interface LoginFormValues {
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const login = useAuthStore((s) => s.login)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -31,7 +33,7 @@ export default function LoginPage() {
     setErrorMessage(null)
     try {
       await login(values.email, values.password)
-      navigate('/admin')
+      navigate(postLoginPath(location.state), { replace: true })
     } catch (error) {
       if (axios.isAxiosError(error)) {
         const title = error.response?.data?.title as string | undefined

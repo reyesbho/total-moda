@@ -16,12 +16,12 @@ export interface UpdateUserPayload {
 }
 
 export async function createUserAction(payload: CreateUserPayload): Promise<User> {
-  const { data } = await totalModaApi.post<User>('/api/v1/users', payload)
+  const { data } = await totalModaApi.post<User>('/api/v1/auth/users', payload)
   return data
 }
 
 export async function updateUserAction(id: string, payload: UpdateUserPayload): Promise<User> {
-  const { data } = await totalModaApi.put<User>(`/api/v1/users/${id}`, payload)
+  const { data } = await totalModaApi.put<User>(`/api/v1/auth/users/${id}`, payload)
   return data
 }
 

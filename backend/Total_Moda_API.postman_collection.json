@@ -16,7 +16,8 @@
     { "key": "discount_id",     "value": "1",                     "type": "string" },
     { "key": "user_id",         "value": "",                      "type": "string" },
     { "key": "image_id",        "value": "",                      "type": "string" },
-    { "key": "image_url",       "value": "",                      "type": "string" }
+    { "key": "image_url",       "value": "",                      "type": "string" },
+    { "key": "customer_id",     "value": "",                      "type": "string" }
   ],
   "auth": {
     "type": "bearer",
@@ -911,6 +912,32 @@
           }
         },
         {
+          "name": "Crear venta a crédito (DRAFT, con customerId)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('sale_id', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentMethod\": \"CASH\",\n  \"notes\": \"Venta a crédito\",\n  \"customerId\": \"{{customer_id}}\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/sales", "host": ["{{base_url}}"], "path": ["api","v1","sales"] },
+            "description": "customerId es requerido si esta venta se va a completar (parcial o totalmente) a crédito — ver 'Completar venta a crédito' más abajo y el módulo 👥 Clientes."
+          }
+        },
+        {
           "name": "Obtener venta",
           "request": {
             "method": "GET",
@@ -980,6 +1007,19 @@
           }
         },
         {
+          "name": "Completar venta a crédito (con creditAmount)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"creditAmount\": 20000.00\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}/complete", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}","complete"] },
+            "description": "Body opcional. creditAmount es el monto de esta venta que queda a crédito ('fiado') — requiere que la venta tenga customerId (fijado en 'Crear venta a crédito'). Si es menor al total, el resto se asume pagado por paymentMethod. Internamente dispara un cargo en customer-service (POST /customers/{id}/credit-charges) dentro de la misma saga que descuenta stock."
+          }
+        },
+        {
           "name": "Cancelar venta (solo DRAFT)",
           "request": {
             "method": "POST",
@@ -992,7 +1032,160 @@
           "request": {
             "method": "POST",
             "header": [],
-            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}/return", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}","return"] }
+            "url": { "raw": "{{base_url}}/api/v1/sales/{{sale_id}}/return", "host": ["{{base_url}}"], "path": ["api","v1","sales","{{sale_id}}","return"] },
+            "description": "Devuelve el stock a inventario. Si la venta era (parcial o totalmente) a crédito, además revierte el cargo en customer-service: el saldo aún no pagado se anula y lo ya abonado se reporta en la respuesta como refundAmount (a reembolsar en efectivo). Ver POST /api/v1/customers/{id}/credit-reversals en el módulo 👥 Clientes."
+          }
+        }
+      ]
+    },
+
+    {
+      "name": "👥 Clientes",
+      "item": [
+        {
+          "name": "Crear cliente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "if (pm.response.code === 201) {",
+                  "    pm.collectionVariables.set('customer_id', pm.response.json().id);",
+                  "    console.log('Customer ID:', pm.response.json().id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"María Pérez\",\n  \"documentId\": \"1234567890\",\n  \"phone\": \"3001234567\",\n  \"email\": \"maria@example.com\",\n  \"creditLimit\": 500000.00\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/customers", "host": ["{{base_url}}"], "path": ["api","v1","customers"] }
+          }
+        },
+        {
+          "name": "Buscar/listar clientes",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/customers?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","customers"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" },
+                { "key": "search", "value": "María", "disabled": true, "description": "Busca por nombre o documento" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Obtener cliente por ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/customers/{{customer_id}}", "host": ["{{base_url}}"], "path": ["api","v1","customers","{{customer_id}}"] }
+          }
+        },
+        {
+          "name": "Actualizar cliente (ADMIN)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"María Pérez Gómez\",\n  \"documentId\": \"1234567890\",\n  \"phone\": \"3001234567\",\n  \"email\": \"maria@example.com\",\n  \"creditLimit\": 700000.00\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/customers/{{customer_id}}", "host": ["{{base_url}}"], "path": ["api","v1","customers","{{customer_id}}"] }
+          }
+        },
+        {
+          "name": "Desactivar cliente (ADMIN)",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/customers/{{customer_id}}", "host": ["{{base_url}}"], "path": ["api","v1","customers","{{customer_id}}"] }
+          }
+        },
+        {
+          "name": "Registrar cargo a crédito (uso interno / manual)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"saleId\": \"{{sale_id}}\",\n  \"amount\": 20000.00\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/customers/{{customer_id}}/credit-charges", "host": ["{{base_url}}"], "path": ["api","v1","customers","{{customer_id}}","credit-charges"] },
+            "description": "En el flujo normal lo invoca automáticamente sales-service al completar una venta con creditAmount > 0. Solo llamar manualmente en casos excepcionales."
+          }
+        },
+        {
+          "name": "Revertir cargo por devolución (uso interno / manual)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"saleId\": \"{{sale_id}}\",\n  \"amount\": 20000.00\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/customers/{{customer_id}}/credit-reversals", "host": ["{{base_url}}"], "path": ["api","v1","customers","{{customer_id}}","credit-reversals"] },
+            "description": "En el flujo normal lo invoca automáticamente sales-service al procesar POST /sales/{id}/return sobre una venta a crédito. amount es el creditAmount original de la venta (no el saldo pendiente) — el servidor calcula cuánto se anula del saldo vs. cuánto se reembolsa en efectivo. Idempotente por customerId+saleId."
+          }
+        },
+        {
+          "name": "Registrar abono / pago",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 50000.00,\n  \"referenceNote\": \"Abono en efectivo\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/customers/{{customer_id}}/payments", "host": ["{{base_url}}"], "path": ["api","v1","customers","{{customer_id}}","payments"] }
+          }
+        },
+        {
+          "name": "Ajuste manual de saldo (ADMIN)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": -15000.00,\n  \"referenceNote\": \"Corrección de cobro duplicado\"\n}"
+            },
+            "url": { "raw": "{{base_url}}/api/v1/customers/{{customer_id}}/adjustments", "host": ["{{base_url}}"], "path": ["api","v1","customers","{{customer_id}}","adjustments"] },
+            "description": "amount positivo aumenta la deuda, negativo la condona/reduce."
+          }
+        },
+        {
+          "name": "Consultar saldo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": { "raw": "{{base_url}}/api/v1/customers/{{customer_id}}/balance", "host": ["{{base_url}}"], "path": ["api","v1","customers","{{customer_id}}","balance"] }
+          }
+        },
+        {
+          "name": "Historial de movimientos (estado de cuenta)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/customers/{{customer_id}}/movements?page=0&size=20",
+              "host": ["{{base_url}}"],
+              "path": ["api","v1","customers","{{customer_id}}","movements"],
+              "query": [
+                { "key": "page", "value": "0" },
+                { "key": "size", "value": "20" }
+              ]
+            }
           }
         }
       ]

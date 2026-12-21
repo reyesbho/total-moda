@@ -1,5 +1,6 @@
 package com.totalmoda.product.service;
 
+import com.totalmoda.product.config.EvictPublicCatalog;
 import com.totalmoda.product.dto.request.BrandRequest;
 import com.totalmoda.product.dto.response.BrandResponse;
 import com.totalmoda.product.entity.Brand;
@@ -29,6 +30,7 @@ public class BrandService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public BrandResponse create(BrandRequest request) {
         if (brandRepository.existsByNameIgnoreCase(request.getName())) {
             throw new ConflictException("Brand already exists: " + request.getName());
@@ -38,6 +40,7 @@ public class BrandService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public BrandResponse update(Integer id, BrandRequest request) {
         Brand brand = findOrThrow(id);
         if (!brand.getName().equalsIgnoreCase(request.getName())
@@ -49,6 +52,7 @@ public class BrandService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public void delete(Integer id) {
         findOrThrow(id);
         brandRepository.deleteById(id);

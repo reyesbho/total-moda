@@ -11,6 +11,15 @@ import java.util.UUID;
 
 public interface DiscountRepository extends JpaRepository<Discount, Integer> {
 
+    /** Todos los descuentos vigentes en {@code now}; se resuelven en memoria para listados del catálogo público. */
+    @Query("""
+            SELECT d FROM Discount d
+            WHERE d.active = true
+            AND (d.startsAt IS NULL OR d.startsAt <= :now)
+            AND (d.endsAt IS NULL OR d.endsAt >= :now)
+            """)
+    List<Discount> findActiveAt(@Param("now") Instant now);
+
     @Query("""
             SELECT d FROM Discount d
             WHERE d.active = true

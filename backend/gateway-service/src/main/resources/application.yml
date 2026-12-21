@@ -54,6 +54,8 @@ services:
     url: http://${REPORT_SERVICE_HOST:report-service}:${REPORT_SERVICE_PORT:8085}
   image-service:
     url: http://${IMAGE_SERVICE_HOST:image-service}:${IMAGE_SERVICE_PORT:8086}
+  customer-service:
+    url: http://${CUSTOMER_SERVICE_HOST:customer-service}:${CUSTOMER_SERVICE_PORT:8087}
 
 app:
   jwt:

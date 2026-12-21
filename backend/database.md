@@ -94,6 +94,24 @@
 ║  │ status       │    └──────────────┘                                           ║
 ║  └──────────────┘                                                               ║
 ╚══════════════════════════════════════════════════════════════════════════════════╝
+         │
+         │ (customer_id, sale_id — UUID, sin FK física — resuelto por customer-service)
+         ▼
+╔══════════════════════════════════════════════════════════════════════════════════╗
+║  SCHEMA: customers                                                               ║
+║                                                                                  ║
+║  ┌────────────────────┐        ┌────────────────────────────┐                   ║
+║  │      customers      │◄──────│  customer_credit_movements  │                   ║
+║  │──────────────────────│       │──────────────────────────────│                 ║
+║  │ id (PK)               │      │ id (PK)                      │                 ║
+║  │ full_name             │      │ customer_id                  │                 ║
+║  │ document_id (UQ)?     │      │ movement_type (CHECK)         │  CHARGE|PAYMENT|ADJUSTMENT
+║  │ credit_limit?         │      │ amount                        │                 ║
+║  │ current_balance       │      │ sale_id?                      │──►(sales.sales.id, sin FK)
+║  │ active (soft delete)  │      │ created_by (user_id)          │                 ║
+║  └───────────────────────┘      └───────────────────────────────┘                ║
+║  current_balance = cache derivado del ledger, nunca la fuente de verdad          ║
+╚══════════════════════════════════════════════════════════════════════════════════╝
 ```
 
 ---
@@ -599,6 +617,131 @@ CREATE INDEX idx_returns_sale_item  ON sales.returns (sale_item_id);
 CREATE INDEX idx_returns_created_at ON sales.returns (created_at DESC);
 ```
 
+### Schema: `customers`
+
+```sql
+-- ============================================================
+-- SCHEMA: customers
+-- Responsabilidad: directorio de clientes + ledger de crédito ("fiado")
+-- customer_credit_movements es un log de auditoría INMUTABLE
+-- (mismo patrón que inventory.inventory_entries): nunca se
+-- actualiza ni borra una fila, solo se insertan movimientos.
+-- customers.current_balance es un cache derivado del ledger,
+-- no la fuente de verdad.
+-- ============================================================
+
+CREATE SCHEMA IF NOT EXISTS customers;
+
+-- ------------------------------------------------------------
+-- Tabla: customers.customers
+-- credit_limit: nullable — NULL significa sin tope de crédito
+-- current_balance: cache derivado, actualizado transaccionalmente
+--   junto con cada INSERT en customer_credit_movements
+-- ------------------------------------------------------------
+CREATE TABLE customers.customers (
+    id              UUID            PRIMARY KEY DEFAULT gen_random_uuid(),
+    full_name       VARCHAR(200)    NOT NULL,
+    document_id     VARCHAR(30)     UNIQUE,
+    phone           VARCHAR(30),
+    email           VARCHAR(150),
+    active          BOOLEAN         NOT NULL DEFAULT true,
+    credit_limit    NUMERIC(12,2),
+    current_balance NUMERIC(12,2)   NOT NULL DEFAULT 0,
+    version         BIGINT          NOT NULL DEFAULT 0,
+    created_at      TIMESTAMPTZ     NOT NULL DEFAULT now(),
+    updated_at      TIMESTAMPTZ     NOT NULL DEFAULT now(),
+
+    CONSTRAINT ck_customers_credit_limit CHECK (credit_limit IS NULL OR credit_limit >= 0),
+    CONSTRAINT ck_customers_balance      CHECK (current_balance >= 0)
+);
+
+CREATE INDEX idx_customers_full_name ON customers.customers (full_name);
+CREATE INDEX idx_customers_active    ON customers.customers (active);
+
+-- ------------------------------------------------------------
+-- Tabla: customers.customer_credit_movements
+-- movement_type: CHARGE (cargo de venta a crédito) | PAYMENT (abono)
+--   | ADJUSTMENT (corrección manual, solo ADMIN) | REVERSAL (anulación
+--   total/parcial de un CHARGE al devolver una venta a crédito, V4)
+-- amount: siempre positivo para CHARGE/PAYMENT/REVERSAL (el signo lo
+--   aplica movement_type); ADJUSTMENT puede ser positivo o negativo
+-- sale_id: referencia cross-schema a sales.sales.id, sin FK física
+-- ------------------------------------------------------------
+CREATE TABLE customers.customer_credit_movements (
+    id             UUID            PRIMARY KEY DEFAULT gen_random_uuid(),
+    customer_id    UUID            NOT NULL,   -- customers.customers.id
+    movement_type  VARCHAR(10)     NOT NULL,
+    amount         NUMERIC(12,2)   NOT NULL,
+    sale_id        UUID,                       -- sales.sales.id (nullable — solo CHARGE/REVERSAL)
+    reference_note VARCHAR(500),
+    created_by     UUID            NOT NULL,   -- auth.users.id
+    created_at     TIMESTAMPTZ     NOT NULL DEFAULT now(),
+
+    CONSTRAINT ck_credit_movements_type CHECK (
+        movement_type IN ('CHARGE', 'PAYMENT', 'ADJUSTMENT', 'REVERSAL')
+    ),
+    CONSTRAINT ck_credit_movements_amount CHECK (
+        (movement_type IN ('CHARGE', 'PAYMENT', 'REVERSAL') AND amount > 0)
+        OR (movement_type = 'ADJUSTMENT' AND amount <> 0)
+    )
+);
+
+CREATE INDEX idx_credit_movements_customer    ON customers.customer_credit_movements (customer_id);
+CREATE INDEX idx_credit_movements_sale        ON customers.customer_credit_movements (sale_id)
+    WHERE sale_id IS NOT NULL;
+CREATE INDEX idx_credit_movements_created_at  ON customers.customer_credit_movements (created_at DESC);
+```
+
+### Migración V4 en customer-service — valor `REVERSAL`
+
+```sql
+-- Los CHECK originales de V3 fueron declarados inline sin nombre explícito;
+-- Postgres los autonombró "customer_credit_movements_movement_type_check"
+-- (CHECK de una sola columna) y "customer_credit_movements_check" (CHECK
+-- compuesto sobre movement_type + amount, sin sufijo de columna porque
+-- referencia más de una) — nombres verificados contra una instancia real
+-- antes de escribir esta migración.
+ALTER TABLE customers.customer_credit_movements
+    DROP CONSTRAINT customer_credit_movements_movement_type_check;
+
+ALTER TABLE customers.customer_credit_movements
+    ADD CONSTRAINT customer_credit_movements_movement_type_check
+        CHECK (movement_type IN ('CHARGE', 'PAYMENT', 'ADJUSTMENT', 'REVERSAL'));
+
+ALTER TABLE customers.customer_credit_movements
+    DROP CONSTRAINT customer_credit_movements_check;
+
+ALTER TABLE customers.customer_credit_movements
+    ADD CONSTRAINT customer_credit_movements_amount_check
+        CHECK (
+            (movement_type IN ('CHARGE', 'PAYMENT', 'REVERSAL') AND amount > 0)
+            OR (movement_type = 'ADJUSTMENT' AND amount <> 0)
+        );
+```
+
+### Cambio en `sales.sales` para soportar ventas a crédito
+
+```sql
+-- Migración V4 en sales-service. customer_id es una referencia
+-- cross-schema a customers.customers.id, sin FK física.
+ALTER TABLE sales.sales
+    ADD COLUMN customer_id   UUID,
+    ADD COLUMN credit_amount NUMERIC(12,2) CHECK (credit_amount IS NULL OR credit_amount >= 0);
+
+CREATE INDEX idx_sales_customer ON sales.sales (customer_id) WHERE customer_id IS NOT NULL;
+```
+
+### Migración V5 en sales-service — `refund_amount`
+
+```sql
+-- Monto en efectivo a reembolsar al cliente al devolver una venta a crédito
+-- con abonos previos (ver SaleService.returnSale() y
+-- CustomerCreditService.reverse() en customer-service). NULL si la venta no
+-- es a crédito; ZERO (no NULL) si es a crédito pero no había abonos previos.
+ALTER TABLE sales.sales
+    ADD COLUMN refund_amount NUMERIC(12,2) CHECK (refund_amount IS NULL OR refund_amount >= 0);
+```
+
 ---
 
 ## Queries de Reportes
@@ -685,6 +828,15 @@ Agregado para soportar escaneo físico en el POS sin romper compatibilidad: las 
 
 ### 10. `images.images` como servicio de metadatos, no de archivos
 El binario vive en S3; la tabla solo guarda `url`, `stored_key` y metadatos. `DELETE` es un soft delete (`active = FALSE`) — el objeto en S3 se conserva para no romper URLs ya usadas en `products.images.url` u otras referencias externas.
+
+### 11. `customer_credit_movements` como ledger inmutable, no un `balance` mutable puro
+Mismo razonamiento que `inventory.inventory_entries` (decisión 6): un cargo o abono a la cuenta de un cliente es dinero, y necesita ser auditable movimiento por movimiento, no solo como un número final. `customers.current_balance` existe como columna cache para no tener que sumar el ledger completo en cada lectura de saldo, pero se actualiza siempre dentro de la misma transacción que inserta el movimiento — nunca es la fuente de verdad, y nunca se actualiza de forma independiente al ledger.
+
+### 12. `sales.sales.customer_id` / `credit_amount` en vez de extender `payment_method`
+Una venta a crédito ("fiado") no es un método de pago más (`payment_method` sigue describiendo cómo se pagó la porción no fiada) — es un atributo ortogonal de la venta. `credit_amount` en vez de un booleano `is_credit` permite el caso real de POS de pago mixto: parte en efectivo, resto a crédito. `customer_id` es nullable y solo se usa cuando `credit_amount > 0`; es una referencia cross-schema a `customers.customers.id` sin FK física (decisión 1).
+
+### 13. Devolución de venta a crédito: `REVERSAL` en el ledger + `refund_amount` en `sales.sales`
+Al devolver una venta a crédito, lo que el cliente aún debía y lo que ya pagó se tratan distinto: `reversedAmount = min(credit_amount, current_balance)` se anula del saldo vía un movimiento `REVERSAL` en el ledger (mismo patrón de auditoría que `CHARGE`/`PAYMENT`, nunca se toca `current_balance` fuera del ledger). `refundAmount = credit_amount - reversedAmount` es dinero que la tienda ya cobró y debe devolver en efectivo — es una acción de caja, no un movimiento de crédito, así que se persiste en `sales.sales.refund_amount` en vez de en el ledger de customer-service. `refund_amount` es `NULL` para ventas sin crédito y `0` (no `NULL`) para ventas a crédito sin abonos previos, para poder distinguir "no aplica" de "aplica pero no hay nada que reembolsar".
 
 ---
 

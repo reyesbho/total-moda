@@ -1,5 +1,6 @@
 package com.totalmoda.product.service;
 
+import com.totalmoda.product.config.EvictPublicCatalog;
 import com.totalmoda.product.dto.request.CategoryRequest;
 import com.totalmoda.product.dto.response.CategoryResponse;
 import com.totalmoda.product.entity.Category;
@@ -7,7 +8,6 @@ import com.totalmoda.product.exception.ConflictException;
 import com.totalmoda.product.exception.ResourceNotFoundException;
 import com.totalmoda.product.repository.CategoryRepository;
 import lombok.RequiredArgsConstructor;
-import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -40,7 +40,7 @@ public class CategoryService {
     }
 
     @Transactional
-    @CacheEvict(value = CATALOG_CATEGORIES, allEntries = true)
+    @EvictPublicCatalog
     public CategoryResponse create(CategoryRequest request) {
         if (categoryRepository.existsByNameIgnoreCase(request.getName())) {
             throw new ConflictException("Category name already exists: " + request.getName());
@@ -54,7 +54,7 @@ public class CategoryService {
     }
 
     @Transactional
-    @CacheEvict(value = CATALOG_CATEGORIES, allEntries = true)
+    @EvictPublicCatalog
     public CategoryResponse update(Integer id, CategoryRequest request) {
         Category category = findOrThrow(id);
         if (!category.getName().equalsIgnoreCase(request.getName())
@@ -68,7 +68,7 @@ public class CategoryService {
     }
 
     @Transactional
-    @CacheEvict(value = CATALOG_CATEGORIES, allEntries = true)
+    @EvictPublicCatalog
     public void delete(Integer id) {
         findOrThrow(id);
         categoryRepository.deleteById(id);

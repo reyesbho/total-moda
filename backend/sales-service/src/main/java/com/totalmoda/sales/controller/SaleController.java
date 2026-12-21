@@ -1,6 +1,7 @@
 package com.totalmoda.sales.controller;
 
 import com.totalmoda.sales.dto.request.AddSaleItemRequest;
+import com.totalmoda.sales.dto.request.CompleteSaleRequest;
 import com.totalmoda.sales.dto.request.CreateSaleRequest;
 import com.totalmoda.sales.dto.response.SaleResponse;
 import com.totalmoda.sales.entity.SaleStatus;
@@ -14,6 +15,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 @RestController
@@ -65,8 +67,12 @@ public class SaleController {
     }
 
     @PostMapping("/{id}/complete")
-    public SaleResponse complete(@PathVariable UUID id) {
-        return saleService.complete(id);
+    public SaleResponse complete(
+            @PathVariable UUID id,
+            @RequestBody(required = false) CompleteSaleRequest request
+    ) {
+        BigDecimal creditAmount = request != null ? request.getCreditAmount() : null;
+        return saleService.complete(id, creditAmount);
     }
 
     @PostMapping("/{id}/cancel")

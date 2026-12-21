@@ -1,5 +1,6 @@
 package com.totalmoda.product.service;
 
+import com.totalmoda.product.config.EvictPublicCatalog;
 import com.totalmoda.product.dto.request.DiscountRequest;
 import com.totalmoda.product.dto.response.DiscountResponse;
 import com.totalmoda.product.entity.Discount;
@@ -31,12 +32,14 @@ public class DiscountService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public DiscountResponse create(DiscountRequest request) {
         Discount discount = buildDiscount(new Discount(), request);
         return DiscountResponse.from(discountRepository.save(discount));
     }
 
     @Transactional
+    @EvictPublicCatalog
     public DiscountResponse update(Integer id, DiscountRequest request) {
         Discount discount = findOrThrow(id);
         buildDiscount(discount, request);
@@ -44,6 +47,7 @@ public class DiscountService {
     }
 
     @Transactional
+    @EvictPublicCatalog
     public void delete(Integer id) {
         findOrThrow(id);
         discountRepository.deleteById(id);

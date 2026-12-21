@@ -58,13 +58,24 @@ public class UserService {
                 .active(true)
                 .build();
 
-        return UserResponse.from(userRepository.save(user));
+        // saveAndFlush (no save): @CreationTimestamp/@UpdateTimestamp only
+        // populate the in-memory entity when Hibernate actually executes the
+        // INSERT, which a plain save() defers until transaction commit. Without
+        // the flush, createdAt/updatedAt would be null in this response.
+        return UserResponse.from(userRepository.saveAndFlush(user));
     }
 
     @Transactional
     public UserResponse updateUser(UUID id, UpdateUserRequest request) {
         User user = findOrThrow(id);
 
+        if (request.getEmail() != null) {
+            String email = request.getEmail().toLowerCase();
+            if (!email.equals(user.getEmail()) && userRepository.existsByEmail(email)) {
+                throw new EmailAlreadyExistsException(email);
+            }
+            user.setEmail(email);
+        }
         if (request.getFullName() != null) {
             user.setFullName(request.getFullName());
         }
@@ -75,7 +86,7 @@ public class UserService {
             user.setRole(findRoleOrThrow(request.getRole()));
         }
 
-        return UserResponse.from(userRepository.save(user));
+        return UserResponse.from(userRepository.saveAndFlush(user));
     }
 
     @Transactional

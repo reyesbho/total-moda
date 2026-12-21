@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Total Moda** is a Spring Boot 3.3.4 / Java 21 microservices e-commerce platform for clothing retail with both a public catalog and an admin POS (Point-of-Sale). The system comprises 7 independent services coordinating through a central API Gateway, with a single PostgreSQL 16 database using schema isolation per service.
+**Total Moda** is a Spring Boot 3.3.4 / Java 21 microservices e-commerce platform for clothing retail with both a public catalog and an admin POS (Point-of-Sale). The system comprises 9 independent services coordinating through a central API Gateway, with a single PostgreSQL 16 database using schema isolation per service.
 
 ## Quick Start
 
@@ -43,6 +43,7 @@ mvn clean verify                                    # Full build + checks
 | **sales-service** | 8084 | Sales lifecycle, snapshots, payment processing, returns | `sales` |
 | **report-service** | 8085 | Excel export (sales, top products, stock) via Apache POI | — (reads other services) |
 | **image-service** | 8086 | Uploads image files to AWS S3, stores metadata keyed by `entityType` + `entityId` | `images` |
+| **customer-service** | 8087 | Customer directory + credit ("fiado") ledger and balance | `customers` |
 
 All services register with Eureka. Service-to-service calls use direct URLs (configured via env vars), not Eureka-resolved names.
 
@@ -60,8 +61,10 @@ Each service owns its schema. Cross-service references use UUIDs without FK cons
 ### 3. Synchronous Inter-Service Communication (OpenFeign)
 - `sales-service` → `product-service`: variant pricing, discount resolution
 - `sales-service` → `inventory-service`: stock decrement, returns increment
+- `sales-service` → `customer-service`: credit charge on credit ("fiado") sales
 - `report-service` → `sales-service`, `inventory-service`, `product-service`: read-only aggregation
 - All calls propagate `X-User-Id`, `X-User-Role`, `X-Trace-Id` headers via a Feign `RequestInterceptor`.
+- sales-service also sends `X-Internal-Call: true`. Internal-only endpoints (`inventory/stocks/increment|decrement`, `customers/{id}/credit-charges|credit-reversals`) require it (`InternalCallAuthorization` in each service's `SecurityConfig`) and the gateway answers 404 for them (`GatewayConfig.INTERNAL_ONLY_PATHS`), so no user can move stock or create debt without a sale. The gateway strips `X-Internal-Call` from external requests.
 
 ### 4. Saga Pattern for Sale Completion (sales-service)
 1. Fetch variant details + discounts from product-service
@@ -69,6 +72,7 @@ Each service owns its schema. Cross-service references use UUIDs without FK cons
 3. Persist sale + sale_items in a `@Transactional` local transaction
 4. Decrement stock via inventory-service (outside the DB transaction, but inside the `@Transactional` method — if it throws, Spring rolls back step 3)
 5. If inventory decrement fails mid-way (multiple items), compensate already-decremented items via increment calls
+6. If the sale is (partially) on credit — `customerId` + `creditAmount` set on the `Sale` — charge the debt via customer-service, still inside the same `@Transactional` method, after the stock decrement succeeds. If the charge fails, compensate by re-incrementing the already-decremented stock, then rethrow so Spring rolls back the local sale update. See `SaleService.complete(UUID, BigDecimal)`.
 
 ### 5. Immutable Snapshots in sale_items
 `product_name`, `sku`, `size`, `color`, `unit_price` are copied at sale time and marked `updatable = false` in JPA. Ensures historical accuracy regardless of future product changes.
@@ -81,6 +85,9 @@ Each service owns its schema. Cross-service references use UUIDs without FK cons
 
 ### 8. Ticket Number Generation
 Format: `TM-YYYY-XXXXXX`. Generated via `nextval('sales.ticket_seq_<year>')` — a PostgreSQL sequence that is atomic and safe under concurrency. `TicketNumberService` runs this as a native query inside a `@Transactional` method.
+
+### 9. Customer Credit Ledger (customer-service)
+`customer_credit_movements` is an immutable ledger (`CHARGE` / `PAYMENT` / `ADJUSTMENT`) — same audit pattern as `inventory.inventory_entries`, never UPDATE/DELETE. `Customer.currentBalance` is a derived cache column updated transactionally alongside each movement insert, not the source of truth. `CustomerRepository.findByIdForUpdate` uses `@Lock(LockModeType.PESSIMISTIC_WRITE)` — same pattern as `StockRepository` — to prevent race conditions when two cashiers charge/collect from the same customer concurrently. Only `ADMIN` can register manual `ADJUSTMENT` movements or edit `creditLimit`; both `ADMIN` and `CAJERO` can charge credit sales and register payments.
 
 ---
 
@@ -137,6 +144,7 @@ Each service sets `spring.jpa.properties.hibernate.default_schema: <schema>` and
 | `inventory` | `stocks`, `inventory_entries` |
 | `sales` | `sales`, `sale_items`, `returns` |
 | `images` | `images` (metadata only — binary files live in S3) |
+| `customers` | `customers`, `customer_credit_movements` |
 
 ### Notable Design Decisions
 - `price_override` on variants is nullable — `NULL` means use the product's `base_price`
@@ -145,6 +153,8 @@ Each service sets `spring.jpa.properties.hibernate.default_schema: <schema>` and
 - `ticket_number` in sales is a human-readable sequence separate from the UUID primary key
 - `variants.barcode` is nullable and unique — supports POS barcode scanning (cashier scans a physical product, `GET /api/v1/variants/barcode/{code}` resolves the variant without needing the SKU/UUID). `GET /api/v1/barcodes/generate` generates a random EAN-13 on demand without persisting it
 - `images` schema holds only metadata (URL, `storedKey`, content type, size); actual files live in an S3 bucket. Rows are soft-deleted (`active = false`) on `DELETE` — the S3 object is not removed, to avoid breaking already-referenced links
+- `sales.sales.customer_id` / `credit_amount` are nullable — only set when a sale is (partially) paid on credit. `customer_id` is a cross-service reference into `customers.customers` with no physical FK
+- `customers.customer_credit_movements` is an immutable audit log (same pattern as `inventory_entries`); `customers.current_balance` is a derived cache column, not the source of truth
 
 ---
 
@@ -182,9 +192,15 @@ mvn test -Dgroups=integration    # Integration tests only
 - Look for "Revirtiendo decrementos" log lines (compensation fired)
 - If compensation also failed, look for `COMPENSACIÓN FALLIDA` ERROR log — requires manual stock correction via the inventory adjust endpoint
 
+### Credit Charge Fails on a Credit Sale
+- Check customer-service connectivity and Resilience4j circuit breaker status (`customer-service` instance)
+- `SaleService.complete()` compensates by re-incrementing the stock it just decremented, then rethrows — look for "Revirtiendo decrementos de stock" in sales-service logs
+- If the compensation increment also failed, look for `COMPENSACIÓN FALLIDA` — requires manual stock correction via the inventory adjust endpoint
+- A 422 from this call means the customer's `creditLimit` would be exceeded (`InsufficientCreditException`) or the customer is inactive
+
 ### Stale Catalog Cache
 - Caffeine TTL is 5 minutes; wait or restart product-service
-- Cache eviction is triggered by product update/deactivate calls through `@CacheEvict`
+- Every catalog write (products, variants, images, discounts, categories, subcategories, brands) is annotated with `@EvictPublicCatalog`, which clears all public catalog caches **after commit** (`TransactionAwareCacheManagerProxy` in `CacheConfig`). `EvictPublicCatalogTest` fails if a new `@Transactional` write method in those services forgets the annotation
 
 ### DB Lock Timeouts
 - `inventory.stocks` uses pessimistic locking; check for long-running transactions
@@ -196,13 +212,14 @@ mvn test -Dgroups=integration    # Integration tests only
 
 | Variable | Used By | Notes |
 |----------|---------|-------|
-| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | auth, product, inventory, sales | `DB_HOST` defaults to `postgres` |
+| `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | auth, product, inventory, sales, customer | `DB_HOST` defaults to `postgres` |
 | `JWT_SECRET` | gateway, auth | Min 32 chars, HMAC-SHA256 |
 | `JWT_EXPIRATION_MS` | auth | Default `86400000` (24h) |
 | `EUREKA_HOST` | all services | Default `eureka-server` |
 | `PRODUCT_SERVICE_URL` | sales | `http://product-service:8082` |
 | `INVENTORY_SERVICE_URL` | sales, report | `http://inventory-service:8083` |
 | `SALES_SERVICE_URL` | report | `http://sales-service:8084` |
+| `CUSTOMER_SERVICE_URL` | sales, gateway | `http://customer-service:8087` |
 | `AUTH_SERVICE_URL` | gateway | `http://auth-service:8081` |
 | `SPRING_PROFILES_ACTIVE` | all | `dev` (default) or `prod` |
 | `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY` | image-service | S3 credentials |

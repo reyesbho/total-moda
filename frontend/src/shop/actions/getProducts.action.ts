@@ -8,6 +8,12 @@ export interface GetProductsParams {
   subcategoryId?: number
   brandId?: number
   search?: string
+  sizes?: string[]
+  colors?: string[]
+  minPrice?: number
+  maxPrice?: number
+  /** Formato Spring: "basePrice,asc". Sin valor → más recientes primero. */
+  sort?: string
 }
 
 export async function getProductsAction(params: GetProductsParams = {}): Promise<Page<ProductSummary>> {
@@ -19,6 +25,11 @@ export async function getProductsAction(params: GetProductsParams = {}): Promise
       ...(params.subcategoryId != null && { subcategoryId: params.subcategoryId }),
       ...(params.brandId != null && { brandId: params.brandId }),
       ...(params.search ? { search: params.search } : {}),
+      ...(params.sizes?.length ? { sizes: params.sizes.join(',') } : {}),
+      ...(params.colors?.length ? { colors: params.colors.join(',') } : {}),
+      ...(params.minPrice != null && { minPrice: params.minPrice }),
+      ...(params.maxPrice != null && { maxPrice: params.maxPrice }),
+      ...(params.sort ? { sort: params.sort } : {}),
     },
   })
   return data

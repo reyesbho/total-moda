@@ -37,10 +37,19 @@ export interface ProductImage {
   primary: boolean
 }
 
+export interface AppliedDiscount {
+  name: string
+  type: 'PERCENTAGE' | 'FIXED'
+  value: number
+}
+
 export interface ProductSummary {
   id: string
   name: string
   basePrice: number
+  /** basePrice con el descuento vigente aplicado (igual a basePrice si no hay descuento) */
+  finalPrice: number
+  discount: AppliedDiscount | null
   subcategoryId: number
   subcategoryName: string
   brandId: number | null
@@ -59,7 +68,16 @@ export interface ProductVariant {
   barcode: string | null
   priceOverride: number | null
   effectivePrice: number
+  /** effectivePrice con el descuento vigente aplicado (solo en el catálogo público) */
+  finalPrice?: number
   active: boolean
+}
+
+/** Disponibilidad pública de una variante (sin cantidades exactas) */
+export interface VariantAvailability {
+  variantId: string
+  available: boolean
+  lowStock: boolean
 }
 
 export interface ProductDetail extends ProductSummary {
@@ -90,6 +108,15 @@ export interface Subcategory {
   description: string | null
   active: boolean
   createdAt: string
+}
+
+/** Opciones de filtros del catálogo público */
+export interface CatalogFilters {
+  sizes: string[]
+  colors: string[]
+  minPrice: number | null
+  maxPrice: number | null
+  subcategories: { id: number; name: string; categoryId: number }[]
 }
 
 export interface Brand {
@@ -132,7 +159,7 @@ export interface StockResponse {
 }
 
 // Ventas
-export type PaymentMethod = 'CASH' | 'CARD' | 'CHECK'
+export type PaymentMethod = 'CASH' | 'CARD' | 'TRANSFER' | 'MIXED'
 export type SaleStatus = 'DRAFT' | 'COMPLETED' | 'CANCELLED' | 'RETURNED'
 
 export interface SaleItem {
@@ -156,6 +183,9 @@ export interface Sale {
   status: SaleStatus
   totalAmount: number
   notes: string | null
+  customerId: string | null
+  creditAmount: number | null
+  refundAmount: number | null
   items: SaleItem[]
   completedAt: string | null
   createdAt: string
@@ -189,4 +219,46 @@ export interface DashboardStats {
     unitsSold: number
     revenue: number
   }[]
+}
+
+// Clientes / Crédito ("fiado")
+export interface Customer {
+  id: string
+  fullName: string
+  documentId: string | null
+  phone: string | null
+  email: string | null
+  active: boolean
+  creditLimit: number | null
+  currentBalance: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CustomerPayload {
+  fullName: string
+  documentId?: string
+  phone?: string
+  email?: string
+  creditLimit?: number
+}
+
+export interface CustomerBalance {
+  customerId: string
+  currentBalance: number
+  creditLimit: number | null
+  availableCredit: number | null
+}
+
+export type CreditMovementType = 'CHARGE' | 'PAYMENT' | 'ADJUSTMENT' | 'REVERSAL'
+
+export interface CreditMovement {
+  id: string
+  customerId: string
+  movementType: CreditMovementType
+  amount: number
+  saleId: string | null
+  referenceNote: string | null
+  createdBy: string
+  createdAt: string
 }
