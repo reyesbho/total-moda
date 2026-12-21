@@ -1,7 +1,11 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Plus, Pencil } from 'lucide-react'
+import { Plus, Pencil, Loader2, Users } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { Card } from '@/components/ui/card'
+import { PageHeader } from '@/components/custom/PageHeader'
+import { EmptyState } from '@/components/custom/EmptyState'
+import { ROLE_LABELS } from '@/constants/roles'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
@@ -129,7 +133,7 @@ function UserDialog({
             <DialogTitle>Editar usuario</DialogTitle>
           </DialogHeader>
 
-          <form onSubmit={handleSubmitEdit(onSubmitEdit)} className="flex flex-col gap-4 mt-2">
+          <form onSubmit={handleSubmitEdit(onSubmitEdit)} className="mt-5 flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="edit-fullName">Nombre completo</Label>
               <Input
@@ -138,7 +142,7 @@ function UserDialog({
                 aria-invalid={!!errorsEdit.fullName}
               />
               {errorsEdit.fullName && (
-                <p className="text-xs text-destructive">{errorsEdit.fullName.message}</p>
+                <p role="alert" className="text-[13px] text-destructive">{errorsEdit.fullName.message}</p>
               )}
             </div>
 
@@ -151,7 +155,7 @@ function UserDialog({
                 aria-invalid={!!errorsEdit.email}
               />
               {errorsEdit.email && (
-                <p className="text-xs text-destructive">{errorsEdit.email.message}</p>
+                <p role="alert" className="text-[13px] text-destructive">{errorsEdit.email.message}</p>
               )}
             </div>
 
@@ -162,16 +166,17 @@ function UserDialog({
                 value={roleValue}
                 onChange={(e) => setValueEdit('role', e.target.value as 'ADMIN' | 'CAJERO')}
               >
-                <SelectItem value="ADMIN">ADMIN</SelectItem>
-                <SelectItem value="CAJERO">CAJERO</SelectItem>
+                <SelectItem value="ADMIN">{ROLE_LABELS.ADMIN}</SelectItem>
+                <SelectItem value="CAJERO">{ROLE_LABELS.CAJERO}</SelectItem>
               </Select>
             </div>
 
-            <fieldset className="flex flex-col gap-4 border-t border-gray-200 pt-4">
+            <fieldset className="flex flex-col gap-4 border-t pt-4">
               <legend className="sr-only">Cambiar contraseña</legend>
-              <p className="text-sm text-muted-foreground">
-                Cambiar contraseña <span className="text-xs">(opcional — déjala vacía para conservar la actual)</span>
-              </p>
+              <div>
+                <p className="text-sm font-medium text-foreground">Cambiar contraseña</p>
+                <p className="text-[13px] text-muted-foreground">Opcional. Déjala vacía para conservar la actual.</p>
+              </div>
 
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="edit-newPassword">Nueva contraseña</Label>
@@ -184,7 +189,7 @@ function UserDialog({
                   aria-describedby="edit-password-hint"
                 />
                 {errorsEdit.newPassword && (
-                  <p className="text-xs text-destructive">{errorsEdit.newPassword.message}</p>
+                  <p role="alert" className="text-[13px] text-destructive">{errorsEdit.newPassword.message}</p>
                 )}
               </div>
 
@@ -201,11 +206,11 @@ function UserDialog({
                   aria-invalid={!!errorsEdit.confirmPassword}
                 />
                 {errorsEdit.confirmPassword && (
-                  <p className="text-xs text-destructive">{errorsEdit.confirmPassword.message}</p>
+                  <p role="alert" className="text-[13px] text-destructive">{errorsEdit.confirmPassword.message}</p>
                 )}
               </div>
 
-              <p id="edit-password-hint" className="text-xs text-muted-foreground">
+              <p id="edit-password-hint" className="text-[13px] text-muted-foreground">
                 Al cambiarla se cierran todas las sesiones de este usuario; si es tu cuenta, tendrás que volver a
                 iniciar sesión.
               </p>
@@ -216,7 +221,8 @@ function UserDialog({
                 Cancelar
               </Button>
               <Button type="submit" disabled={isPending}>
-                {isPending ? 'Guardando...' : 'Guardar'}
+                {isPending && <Loader2 className="animate-spin" />}
+              {isPending ? 'Guardando…' : 'Guardar'}
               </Button>
             </DialogFooter>
           </form>
@@ -234,7 +240,7 @@ function UserDialog({
           <DialogTitle>Nuevo usuario</DialogTitle>
         </DialogHeader>
 
-        <form onSubmit={handleSubmitCreate(onSubmitCreate)} className="flex flex-col gap-4 mt-2">
+        <form onSubmit={handleSubmitCreate(onSubmitCreate)} className="mt-5 flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="create-fullName">Nombre completo</Label>
             <Input
@@ -243,7 +249,7 @@ function UserDialog({
               aria-invalid={!!errorsCreate.fullName}
             />
             {errorsCreate.fullName && (
-              <p className="text-xs text-destructive">{errorsCreate.fullName.message}</p>
+              <p role="alert" className="text-[13px] text-destructive">{errorsCreate.fullName.message}</p>
             )}
           </div>
 
@@ -256,7 +262,7 @@ function UserDialog({
               aria-invalid={!!errorsCreate.email}
             />
             {errorsCreate.email && (
-              <p className="text-xs text-destructive">{errorsCreate.email.message}</p>
+              <p role="alert" className="text-[13px] text-destructive">{errorsCreate.email.message}</p>
             )}
           </div>
 
@@ -270,7 +276,7 @@ function UserDialog({
               aria-invalid={!!errorsCreate.password}
             />
             {errorsCreate.password && (
-              <p className="text-xs text-destructive">{errorsCreate.password.message}</p>
+              <p role="alert" className="text-[13px] text-destructive">{errorsCreate.password.message}</p>
             )}
           </div>
 
@@ -281,8 +287,8 @@ function UserDialog({
               value={roleValue}
               onChange={(e) => setValueCreate('role', e.target.value as 'ADMIN' | 'CAJERO')}
             >
-              <SelectItem value="ADMIN">ADMIN</SelectItem>
-              <SelectItem value="CAJERO">CAJERO</SelectItem>
+              <SelectItem value="ADMIN">{ROLE_LABELS.ADMIN}</SelectItem>
+              <SelectItem value="CAJERO">{ROLE_LABELS.CAJERO}</SelectItem>
             </Select>
           </div>
 
@@ -291,7 +297,8 @@ function UserDialog({
               Cancelar
             </Button>
             <Button type="submit" disabled={isPending}>
-              {isPending ? 'Guardando...' : 'Guardar'}
+              {isPending && <Loader2 className="animate-spin" />}
+              {isPending ? 'Guardando…' : 'Guardar'}
             </Button>
           </DialogFooter>
         </form>
@@ -323,16 +330,19 @@ export default function UsersPage() {
   }
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-semibold text-gray-900">Usuarios</h1>
-        <Button onClick={openCreate}>
-          <Plus className="h-4 w-4 mr-2" />
-          Nuevo usuario
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        title="Usuarios"
+        description="Cuentas con acceso al panel. Los cajeros solo ven ventas, clientes e inventario."
+        actions={
+          <Button onClick={openCreate}>
+            <Plus />
+            Nuevo usuario
+          </Button>
+        }
+      />
 
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm mt-6 overflow-hidden">
+      <Card className="overflow-hidden">
         <Table>
           <TableHeader>
             <TableRow>
@@ -341,7 +351,7 @@ export default function UsersPage() {
               <TableHead>Rol</TableHead>
               <TableHead>Estado</TableHead>
               <TableHead>Creado</TableHead>
-              <TableHead className="w-28">Acciones</TableHead>
+              <TableHead className="w-28 text-right"><span className="sr-only">Acciones</span></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -358,9 +368,9 @@ export default function UsersPage() {
               ))}
 
             {!isLoading && users?.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={6} className="py-12 text-center text-muted-foreground">
-                  No hay usuarios registrados.
+              <TableRow className="hover:bg-transparent">
+                <TableCell colSpan={6} className="p-0">
+                  <EmptyState icon={Users} title="No hay usuarios registrados" />
                 </TableCell>
               </TableRow>
             )}
@@ -368,30 +378,31 @@ export default function UsersPage() {
             {!isLoading &&
               users?.map((user) => (
                 <TableRow key={user.id}>
-                  <TableCell className="font-medium">{user.fullName}</TableCell>
+                  <TableCell className="font-medium text-foreground">{user.fullName}</TableCell>
                   <TableCell className="text-muted-foreground text-sm">{user.email}</TableCell>
                   <TableCell>
-                    <Badge variant={user.role === 'ADMIN' ? 'default' : 'secondary'}>
-                      {user.role}
+                    <Badge variant={user.role === 'ADMIN' ? 'brand' : 'secondary'}>
+                      {ROLE_LABELS[user.role]}
                     </Badge>
                   </TableCell>
                   <TableCell>
-                    <Badge variant={user.active ? 'default' : 'secondary'}>
+                    <Badge variant={user.active ? 'success' : 'secondary'} dot>
                       {user.active ? 'Activo' : 'Inactivo'}
                     </Badge>
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-muted-foreground">
                     {formatDate(user.createdAt)}
                   </TableCell>
                   <TableCell>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center justify-end gap-2">
                       <Button
                         variant="ghost"
-                        size="icon"
+                        size="icon-sm"
+                        className="text-muted-foreground"
                         onClick={() => openEdit(user)}
                         aria-label={`Editar ${user.fullName}`}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil />
                       </Button>
                       <Switch
                         checked={user.active}
@@ -405,7 +416,7 @@ export default function UsersPage() {
               ))}
           </TableBody>
         </Table>
-      </div>
+      </Card>
 
       {dialogState.open && (
         <UserDialog state={dialogState} onClose={closeDialog} />

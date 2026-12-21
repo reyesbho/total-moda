@@ -123,13 +123,13 @@ export function PrintLabelsDialog({
               {printable.map((v) => (
                 <div
                   key={v.id}
-                  className="flex items-center gap-3 rounded-lg border border-gray-200 px-3 py-2"
+                  className="flex items-center gap-3 rounded-lg border px-3 py-2"
                 >
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-gray-900 truncate">
+                    <p className="text-sm font-medium text-foreground truncate">
                       {v.size} · {v.color}
                     </p>
-                    <p className="text-xs font-mono text-gray-500 truncate">{v.barcode}</p>
+                    <p className="text-xs font-mono text-muted-foreground truncate">{v.barcode}</p>
                   </div>
                   <Input
                     type="number"
@@ -148,9 +148,9 @@ export function PrintLabelsDialog({
           {(withoutCode.length > 0 || withBadCode.length > 0) && (
             <div className="mt-3 space-y-2">
               {withoutCode.length > 0 && (
-                <div className="flex gap-2 rounded-lg bg-amber-50 border border-amber-200 p-3">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                  <p className="text-xs text-amber-800">
+                <div className="flex gap-2 rounded-lg border border-warning/20 bg-warning-soft p-3" role="note">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                  <p className="text-[13px] text-warning">
                     Sin código de barras, no se {withoutCode.length === 1 ? 'imprime' : 'imprimen'}:{' '}
                     <span className="font-medium">
                       {withoutCode.map((v) => `${v.size}·${v.color}`).join(', ')}
@@ -160,9 +160,9 @@ export function PrintLabelsDialog({
                 </div>
               )}
               {withBadCode.length > 0 && (
-                <div className="flex gap-2 rounded-lg bg-amber-50 border border-amber-200 p-3">
-                  <AlertCircle className="h-4 w-4 shrink-0 text-amber-600 mt-0.5" />
-                  <p className="text-xs text-amber-800">
+                <div className="flex gap-2 rounded-lg border border-warning/20 bg-warning-soft p-3" role="note">
+                  <AlertCircle className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
+                  <p className="text-[13px] text-warning">
                     Con un código que no es EAN-13 válido (13 dígitos y verificador correcto),
                     no se {withBadCode.length === 1 ? 'imprime' : 'imprimen'}:{' '}
                     <span className="font-medium">
@@ -177,11 +177,11 @@ export function PrintLabelsDialog({
           {/* Vista previa: la etiqueta real a tamaño real, para verificar antes de gastar rollo. */}
           {labels.length > 0 && (
             <div className="mt-4">
-              <p className="text-xs font-medium text-gray-500 mb-2">
+              <p className="text-xs font-medium text-muted-foreground mb-2">
                 Vista previa (tamaño real)
               </p>
-              <div className="flex justify-center rounded-lg bg-gray-50 border border-gray-200 p-4">
-                <div className="border border-dashed border-gray-300">
+              <div className="flex justify-center rounded-lg bg-canvas border border-border p-4">
+                <div className="border border-dashed border-input">
                   <ProductLabel {...labels[0].data} />
                 </div>
               </div>
@@ -189,7 +189,7 @@ export function PrintLabelsDialog({
           )}
 
           {truncated && (
-            <p className="mt-3 text-xs text-amber-700">
+            <p className="mt-3 text-[13px] text-warning" role="status">
               Pediste {requested} etiquetas; se imprimirán las primeras {MAX_LABELS}.
             </p>
           )}
@@ -203,7 +203,7 @@ export function PrintLabelsDialog({
               onClick={() => window.print()}
               disabled={labels.length === 0}
             >
-              <Printer className="h-4 w-4" />
+              <Printer />
               Imprimir {labels.length > 0 ? `${labels.length} ` : ''}
               {labels.length === 1 ? 'etiqueta' : 'etiquetas'}
             </Button>

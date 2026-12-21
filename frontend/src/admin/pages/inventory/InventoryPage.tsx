@@ -1,8 +1,14 @@
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { Search, SlidersHorizontal } from 'lucide-react'
+import { AlertCircle, Loader2, SearchX, SlidersHorizontal, Warehouse } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Badge } from '@/components/ui/badge'
+import { Card } from '@/components/ui/card'
+import { PageHeader } from '@/components/custom/PageHeader'
+import { EmptyState } from '@/components/custom/EmptyState'
+import { Pagination } from '@/components/custom/Pagination'
+import { SearchInput } from '@/components/custom/SearchInput'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useAuthStore } from '@/auth/store/auth.store'
@@ -20,8 +26,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from '@/components/ui/dialog'
-import { cn, formatDate } from '@/lib/utils'
+import { formatDate } from '@/lib/utils'
 import { useStocks, useVariant, useAdjustStock, useInventorySearch } from '@/admin/hooks/useInventory'
 import type { StockItem } from '@/admin/actions/inventory/getStocks.action'
 import type { VariantDetail } from '@/admin/actions/inventory/getVariant.action'
@@ -64,14 +71,14 @@ function AdjustDialog({ item, variant, onClose }: AdjustDialogProps) {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Ajustar stock</DialogTitle>
+          <DialogDescription>
+            {variant.productName} · talla {variant.size} · {variant.color}. Hay {item.quantity} en stock.
+          </DialogDescription>
         </DialogHeader>
-        <p className="text-sm text-muted-foreground -mt-1">
-          {variant.productName} — {variant.size} / {variant.color}
-        </p>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="flex flex-col gap-4 mt-2">
+        <form onSubmit={handleSubmit(onSubmit)} className="mt-5 flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="inv-quantity">Cantidad nueva</Label>
+            <Label htmlFor="inv-quantity">Cantidad real en tienda</Label>
             <Input
               id="inv-quantity"
               type="number"
@@ -84,7 +91,7 @@ function AdjustDialog({ item, variant, onClose }: AdjustDialogProps) {
               aria-invalid={!!errors.quantity}
             />
             {errors.quantity && (
-              <p className="text-xs text-destructive">{errors.quantity.message}</p>
+              <p role="alert" className="text-[13px] text-destructive">{errors.quantity.message}</p>
             )}
           </div>
 
@@ -102,7 +109,8 @@ function AdjustDialog({ item, variant, onClose }: AdjustDialogProps) {
               Cancelar
             </Button>
             <Button type="submit" disabled={adjustMutation.isPending}>
-              {adjustMutation.isPending ? 'Aplicando...' : 'Aplicar ajuste'}
+              {adjustMutation.isPending && <Loader2 className="animate-spin" />}
+              {adjustMutation.isPending ? 'Aplicando…' : 'Aplicar ajuste'}
             </Button>
           </DialogFooter>
         </form>
@@ -111,41 +119,13 @@ function AdjustDialog({ item, variant, onClose }: AdjustDialogProps) {
   )
 }
 
+/** Umbral de "bajo stock" que ya usaba la pantalla (no viene del backend). */
+const LOW_STOCK_THRESHOLD = 5
+
 function StockBadge({ quantity }: { quantity: number }) {
-  if (quantity === 0) {
-    return (
-      <span
-        className={cn(
-          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-          'bg-red-100 text-red-800'
-        )}
-      >
-        Sin stock
-      </span>
-    )
-  }
-  if (quantity <= 5) {
-    return (
-      <span
-        className={cn(
-          'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-          'bg-yellow-100 text-yellow-800'
-        )}
-      >
-        Bajo stock
-      </span>
-    )
-  }
-  return (
-    <span
-      className={cn(
-        'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-        'bg-green-100 text-green-800'
-      )}
-    >
-      En stock
-    </span>
-  )
+  if (quantity === 0) return <Badge variant="destructive" dot>Sin stock</Badge>
+  if (quantity <= LOW_STOCK_THRESHOLD) return <Badge variant="warning" dot>Bajo stock</Badge>
+  return <Badge variant="success" dot>En stock</Badge>
 }
 
 interface StockRowProps {
@@ -167,44 +147,40 @@ function StockRow({ item, preloadedVariant, onAdjust }: StockRowProps) {
 
   return (
     <TableRow>
-      <TableCell className="font-mono text-xs text-gray-500">
-        {isLoading ? skeletonCell : variant?.sku}
-      </TableCell>
-      <TableCell className="font-medium">
+      <TableCell>
         {isLoading ? skeletonCell : (
           <>
-            {variant?.productName}
-            {variant && !variant.active && (
-              <span className="ml-2 text-xs font-normal text-muted-foreground">(inactiva)</span>
-            )}
+            <p className="font-medium text-foreground">
+              {variant?.productName}
+              {variant && !variant.active && (
+                <span className="ml-2 text-xs font-normal text-muted-foreground">(inactiva)</span>
+              )}
+            </p>
+            <p className="font-mono text-xs text-muted-foreground">{variant?.sku}</p>
           </>
         )}
       </TableCell>
-      <TableCell>
-        {isLoading ? skeletonCell : variant?.size}
+      <TableCell className="text-muted-foreground">
+        {isLoading ? skeletonCell : `${variant?.size ?? ''} · ${variant?.color ?? ''}`}
       </TableCell>
+      <TableCell className="text-right text-base font-semibold">{item.quantity}</TableCell>
       <TableCell>
-        {isLoading ? skeletonCell : variant?.color}
+        <StockBadge quantity={item.quantity} />
       </TableCell>
-      <TableCell>
-        <div className="flex items-center gap-2">
-          <span className="text-sm font-semibold">{item.quantity}</span>
-          <StockBadge quantity={item.quantity} />
-        </div>
-      </TableCell>
-      <TableCell>
-        {item.updatedAt ? formatDate(item.updatedAt) : <span className="text-muted-foreground">—</span>}
+      <TableCell className="hidden text-muted-foreground md:table-cell">
+        {item.updatedAt ? formatDate(item.updatedAt) : '—'}
       </TableCell>
       {onAdjust && (
-        <TableCell>
+        <TableCell className="text-right">
           <Button
-            variant="ghost"
-            size="icon"
+            variant="outline"
+            size="sm"
             disabled={isLoading || !variant}
             onClick={() => { if (variant) onAdjust(item, variant) }}
-            aria-label={variant ? `Ajustar stock de ${variant.productName}` : 'Cargando...'}
+            aria-label={variant ? `Ajustar stock de ${variant.productName} ${variant.size} ${variant.color}` : 'Cargando…'}
           >
-            <SlidersHorizontal className="h-4 w-4" />
+            <SlidersHorizontal />
+            <span className="hidden sm:inline">Ajustar</span>
           </Button>
         </TableCell>
       )}
@@ -215,34 +191,6 @@ function StockRow({ item, preloadedVariant, onAdjust }: StockRowProps) {
 interface AdjustTarget {
   item: StockItem
   variant: VariantDetail
-}
-
-interface PaginationProps {
-  number: number
-  totalPages: number
-  onChange: (page: number) => void
-}
-
-function Pagination({ number, totalPages, onChange }: PaginationProps) {
-  if (totalPages <= 1) return null
-  return (
-    <div className="mt-4 flex items-center justify-center gap-3">
-      <Button variant="outline" size="sm" disabled={number === 0} onClick={() => onChange(number - 1)}>
-        Anterior
-      </Button>
-      <span className="text-sm text-muted-foreground">
-        Pagina {number + 1} de {totalPages}
-      </span>
-      <Button
-        variant="outline"
-        size="sm"
-        disabled={number >= totalPages - 1}
-        onClick={() => onChange(number + 1)}
-      >
-        Siguiente
-      </Button>
-    </div>
-  )
 }
 
 const PAGE_SIZE = 20
@@ -290,59 +238,67 @@ export default function InventoryPage() {
 
   return (
     <div>
-      <div className="flex justify-between items-center">
-        <h1 className="text-2xl font-semibold text-gray-900">Inventario</h1>
-        {!canAdjust && (
-          <span className="rounded-full bg-muted px-3 py-1 text-xs text-muted-foreground">Solo consulta</span>
-        )}
-      </div>
+      <PageHeader
+        title="Inventario"
+        description="Existencias por talla y color. Escanea un código de barras para encontrar una prenda."
+        badge={!canAdjust ? <Badge variant="secondary">Solo consulta</Badge> : undefined}
+      />
 
-      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="relative w-full sm:w-80">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
-          <Input
-            type="search"
+      <Card className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-3 border-b p-3">
+          <SearchInput
             placeholder="Producto, SKU o código de barras"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             onKeyDown={handleSearchKeyDown}
-            className="pl-9"
             aria-label="Buscar en inventario"
+            containerClassName="sm:max-w-sm"
           />
+          {pageInfo && (
+            <p className="ml-auto text-[13px] text-muted-foreground" aria-live="polite">
+              {total} {total === 1 ? 'variante' : 'variantes'}
+            </p>
+          )}
         </div>
-        {pageInfo && (
-          <span className="text-sm text-muted-foreground" aria-live="polite">
-            {total} {total === 1 ? 'variante encontrada' : 'variantes encontradas'}
-          </span>
-        )}
-      </div>
 
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm mt-6 overflow-hidden">
         {isLoading ? (
-          <div className="p-6 space-y-3">
+          <div className="space-y-3 p-4">
             {Array.from({ length: 6 }).map((_, i) => (
               <Skeleton key={i} className="h-10 w-full" />
             ))}
           </div>
         ) : isSearching && results.isError ? (
-          <div className="py-12 text-center text-destructive">
-            No se pudo completar la búsqueda. Intenta de nuevo.
-          </div>
+          <EmptyState
+            tone="error"
+            icon={AlertCircle}
+            title="No se pudo completar la búsqueda"
+            description="Revisa tu conexión y vuelve a intentarlo en unos segundos."
+          />
         ) : rows.length === 0 ? (
-          <div className="py-12 text-center text-muted-foreground">
-            {isSearching ? `No se encontraron variantes para “${query}”` : 'No hay productos en inventario'}
-          </div>
+          isSearching ? (
+            <EmptyState
+              icon={SearchX}
+              title={`Sin resultados para “${query}”`}
+              description="Prueba con el nombre del producto, el SKU o escanea el código de barras."
+              action={<Button variant="outline" size="sm" onClick={() => setSearch('')}>Limpiar búsqueda</Button>}
+            />
+          ) : (
+            <EmptyState
+              icon={Warehouse}
+              title="Aún no hay existencias registradas"
+              description="El inventario aparece aquí al dar de alta las variantes de cada producto."
+            />
+          )
         ) : (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>SKU</TableHead>
                 <TableHead>Producto</TableHead>
-                <TableHead>Talla</TableHead>
-                <TableHead>Color</TableHead>
-                <TableHead>Stock actual</TableHead>
-                <TableHead>Ultima actualizacion</TableHead>
-                {canAdjust && <TableHead className="w-10" />}
+                <TableHead>Talla · color</TableHead>
+                <TableHead className="text-right">Stock</TableHead>
+                <TableHead>Estado</TableHead>
+                <TableHead className="hidden md:table-cell">Actualizado</TableHead>
+                {canAdjust && <TableHead className="w-24 text-right"><span className="sr-only">Acciones</span></TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -361,15 +317,17 @@ export default function InventoryPage() {
             </TableBody>
           </Table>
         )}
-      </div>
 
-      {pageInfo && (
-        <Pagination
-          number={pageInfo.number}
-          totalPages={pageInfo.totalPages}
-          onChange={isSearching ? setSearchPage : setPage}
-        />
-      )}
+        {pageInfo && (
+          <Pagination
+            page={pageInfo.number}
+            totalPages={pageInfo.totalPages}
+            totalElements={total}
+            itemLabel="variantes"
+            onPageChange={isSearching ? setSearchPage : setPage}
+          />
+        )}
+      </Card>
 
       {canAdjust && adjustTarget && (
         <AdjustDialog

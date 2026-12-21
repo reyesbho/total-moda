@@ -43,8 +43,9 @@ export function AdminRoute({ children }: AdminRouteProps) {
 
   if (isLoading && !user) {
     return (
-      <div className="flex min-h-svh items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      <div className="flex min-h-svh flex-col items-center justify-center gap-3 bg-canvas" role="status">
+        <Loader2 className="size-6 animate-spin text-muted-foreground" aria-hidden="true" />
+        <p className="text-sm text-muted-foreground">Verificando tu sesión…</p>
       </div>
     )
   }

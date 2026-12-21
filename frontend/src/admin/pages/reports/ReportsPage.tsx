@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import { FileDown } from 'lucide-react'
+import { FileDown, FileSpreadsheet, Loader2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { PageHeader } from '@/components/custom/PageHeader'
 import { toast } from 'sonner'
 import {
   downloadSalesReportAction,
@@ -33,7 +35,7 @@ export default function ReportsPage() {
       })
       triggerDownload(blob, 'reporte-ventas.xlsx')
     } catch {
-      toast.error('Error al descargar el reporte de ventas')
+      toast.error('No se pudo generar el reporte de ventas', { description: 'Revisa tu conexión e inténtalo de nuevo.' })
     } finally {
       setSalesPending(false)
     }
@@ -45,66 +47,78 @@ export default function ReportsPage() {
       const blob = await downloadInventoryReportAction()
       triggerDownload(blob, 'reporte-inventario.xlsx')
     } catch {
-      toast.error('Error al descargar el reporte de inventario')
+      toast.error('No se pudo generar el reporte de inventario', { description: 'Revisa tu conexión e inténtalo de nuevo.' })
     } finally {
       setInventoryPending(false)
     }
   }
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-semibold text-gray-900">Reportes</h1>
+    <div>
+      <PageHeader title="Reportes" description="Descarga la información de la tienda en Excel para analizarla o archivarla." />
 
-      <div className="mt-6 flex flex-col gap-6">
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-          <h2 className="text-lg font-medium text-gray-900">Reporte de Ventas</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Descarga un archivo Excel con el detalle de ventas. Puedes filtrar por rango de fechas.
-          </p>
-
-          <div className="flex flex-wrap items-end gap-4 mt-4">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="startDate">Fecha inicio</Label>
-              <Input
-                id="startDate"
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="w-44"
-              />
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card className="flex flex-col">
+          <CardHeader>
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <FileSpreadsheet className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <CardTitle>Ventas</CardTitle>
+                <CardDescription>Detalle de cada venta. Deja las fechas vacías para incluir todo el historial.</CardDescription>
+              </div>
             </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="endDate">Fecha fin</Label>
-              <Input
-                id="endDate"
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="w-44"
-              />
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col justify-end gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="startDate">Desde</Label>
+                <Input
+                  id="startDate"
+                  type="date"
+                  value={startDate}
+                  max={endDate || undefined}
+                  onChange={(e) => setStartDate(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="endDate">Hasta</Label>
+                <Input
+                  id="endDate"
+                  type="date"
+                  value={endDate}
+                  min={startDate || undefined}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
             </div>
-
-            <Button onClick={handleSalesReport} disabled={salesPending}>
-              <FileDown className="h-4 w-4 mr-2" />
-              {salesPending ? 'Descargando...' : 'Descargar Excel'}
+            <Button onClick={handleSalesReport} disabled={salesPending} className="w-full sm:w-fit">
+              {salesPending ? <Loader2 className="animate-spin" /> : <FileDown />}
+              {salesPending ? 'Generando…' : 'Descargar ventas'}
             </Button>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
 
-        <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-          <h2 className="text-lg font-medium text-gray-900">Reporte de Inventario</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Descarga un archivo Excel con el stock actual de todas las variantes de productos.
-          </p>
-
-          <div className="mt-4">
-            <Button onClick={handleInventoryReport} disabled={inventoryPending}>
-              <FileDown className="h-4 w-4 mr-2" />
-              {inventoryPending ? 'Descargando...' : 'Descargar Excel'}
+        <Card className="flex flex-col">
+          <CardHeader>
+            <div className="flex items-start gap-3">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
+                <FileSpreadsheet className="size-[18px]" strokeWidth={1.75} aria-hidden="true" />
+              </div>
+              <div>
+                <CardTitle>Inventario</CardTitle>
+                <CardDescription>Stock actual de todas las variantes de producto.</CardDescription>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="flex flex-1 flex-col justify-end">
+            <Button onClick={handleInventoryReport} disabled={inventoryPending} className="w-full sm:w-fit">
+              {inventoryPending ? <Loader2 className="animate-spin" /> : <FileDown />}
+              {inventoryPending ? 'Generando…' : 'Descargar inventario'}
             </Button>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       </div>
     </div>
   )

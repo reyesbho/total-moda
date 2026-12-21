@@ -20,10 +20,14 @@ export function RequireRole({ roles, children }: RequireRoleProps) {
   if (!role || !roles.includes(role)) {
     return (
       <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center">
-        <ShieldAlert className="h-12 w-12 text-muted-foreground" strokeWidth={1.5} />
+        <div className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <ShieldAlert className="size-6" strokeWidth={1.75} aria-hidden="true" />
+        </div>
         <div>
-          <h1 className="text-xl font-semibold">Acceso restringido</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Esta sección está disponible solo para administradores.</p>
+          <h1 className="text-lg font-semibold tracking-tight">Acceso restringido</h1>
+          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+            Esta sección está disponible solo para administradores. Si necesitas acceso, pídeselo a quien administra la tienda.
+          </p>
         </div>
         <Button asChild variant="outline">
           <Link to="/admin">Volver al dashboard</Link>

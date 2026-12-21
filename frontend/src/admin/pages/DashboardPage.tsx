@@ -1,4 +1,8 @@
-import { ShoppingBag, DollarSign, TrendingUp, BarChart3 } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { ArrowRight, BarChart3, Package, Receipt, ShoppingBag, TrendingUp, Wallet } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   Table,
@@ -8,205 +12,197 @@ import {
   TableHead,
   TableCell,
 } from '@/components/ui/table'
+import { PageHeader } from '@/components/custom/PageHeader'
+import { StatCard } from '@/components/custom/StatCard'
+import { EmptyState } from '@/components/custom/EmptyState'
 import { useAuthStore } from '@/auth/store/auth.store'
 import { useDashboard } from '@/admin/hooks/useDashboard'
 import { useRecentSales } from '@/admin/hooks/useRecentSales'
-import { cn, currencyFormatter, formatDate } from '@/lib/utils'
-import { SALE_STATUS_LABELS, SALE_STATUS_COLORS } from '@/constants/sale-status'
+import { currencyFormatter, formatDate } from '@/lib/utils'
+import { SALE_STATUS_LABELS, SALE_STATUS_VARIANT } from '@/constants/sale-status'
 
-function StatCardSkeleton() {
-  return <Skeleton className="h-32 rounded-xl" />
+const todayLabel = () => {
+  const label = new Date().toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
+function TableSkeletonRows({ cols, rows = 5 }: { cols: number; rows?: number }) {
+  return Array.from({ length: rows }).map((_, i) => (
+    <TableRow key={i}>
+      <TableCell colSpan={cols}>
+        <Skeleton className="h-5 w-full" />
+      </TableCell>
+    </TableRow>
+  ))
 }
 
 export default function DashboardPage() {
+  const navigate = useNavigate()
   const user = useAuthStore((s) => s.user)
   const role = user?.role ?? 'CAJERO'
   const isAdmin = role === 'ADMIN'
+  const firstName = user?.fullName.split(' ')[0]
 
   const { data: stats, isLoading: statsLoading } = useDashboard()
   const { data: salesPage, isLoading: salesLoading } = useRecentSales(role)
 
   const recentSales = salesPage?.content ?? []
+  const salesListPath = isAdmin ? '/admin/sales' : '/admin/sales/my'
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold text-gray-900">Panel de control</h1>
+      <PageHeader
+        title={firstName ? `Hola, ${firstName}` : 'Panel de control'}
+        description={todayLabel()}
+      />
 
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 mt-6">
-        {statsLoading ? (
-          <>
-            <StatCardSkeleton />
-            <StatCardSkeleton />
-            {isAdmin && (
-              <>
-                <StatCardSkeleton />
-                <StatCardSkeleton />
-              </>
-            )}
-          </>
-        ) : (
-          <>
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Ventas hoy</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-1">
-                    {stats?.todaySalesCount ?? 0}
-                  </p>
-                </div>
-                <div className="p-3 rounded-lg bg-blue-500 text-white">
-                  <ShoppingBag size={20} />
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm font-medium text-gray-600">Ingresos hoy</p>
-                  <p className="text-3xl font-bold text-gray-900 mt-1">
-                    {currencyFormatter(stats?.todayRevenue ?? 0)}
-                  </p>
-                </div>
-                <div className="p-3 rounded-lg bg-green-500 text-white">
-                  <DollarSign size={20} />
-                </div>
-              </div>
-            </div>
-
-            {isAdmin && (
-              <>
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Ventas totales</p>
-                      <p className="text-3xl font-bold text-gray-900 mt-1">
-                        {stats?.totalCompletedSales ?? 0}
-                      </p>
-                    </div>
-                    <div className="p-3 rounded-lg bg-purple-500 text-white">
-                      <TrendingUp size={20} />
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm hover:shadow-md transition-shadow">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <p className="text-sm font-medium text-gray-600">Ingresos totales</p>
-                      <p className="text-3xl font-bold text-gray-900 mt-1">
-                        {currencyFormatter(stats?.totalRevenue ?? 0)}
-                      </p>
-                    </div>
-                    <div className="p-3 rounded-lg bg-orange-500 text-white">
-                      <BarChart3 size={20} />
-                    </div>
-                  </div>
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </div>
-
-      {/* Bottom Grid */}
-      <div className={`grid gap-6 mt-6 ${isAdmin ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
-        {/* Top Productos — solo ADMIN */}
+      {/* Indicadores */}
+      <section aria-label="Resumen" className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard label="Ventas de hoy" icon={ShoppingBag} loading={statsLoading} value={(stats?.todaySalesCount ?? 0).toLocaleString('es-MX')} />
+        <StatCard
+          label="Ingresos de hoy"
+          icon={Wallet}
+          loading={statsLoading}
+          value={currencyFormatter(stats?.todayRevenue ?? 0)}
+        />
         {isAdmin && (
-          <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold text-gray-900 mb-4">Top productos</h2>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Producto</TableHead>
-                  <TableHead>SKU</TableHead>
-                  <TableHead>Unidades</TableHead>
-                  <TableHead>Ingresos</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {statsLoading ? (
-                  Array.from({ length: 5 }).map((_, i) => (
-                    <TableRow key={i}>
-                      <TableCell colSpan={4}>
-                        <Skeleton className="h-5 w-full" />
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : stats?.topProducts.length ? (
-                  stats.topProducts.slice(0, 5).map((product) => (
-                    <TableRow key={product.sku}>
-                      <TableCell className="font-medium text-gray-900">
-                        {product.productName}
-                      </TableCell>
-                      <TableCell className="text-gray-500">{product.sku}</TableCell>
-                      <TableCell>{product.unitsSold}</TableCell>
-                      <TableCell>{currencyFormatter(product.revenue)}</TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center text-gray-400 py-8">
-                      Sin datos
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
+          <>
+            <StatCard
+              label="Ventas completadas"
+              icon={TrendingUp}
+              loading={statsLoading}
+              value={(stats?.totalCompletedSales ?? 0).toLocaleString('es-MX')}
+              hint="Histórico"
+            />
+            <StatCard
+              label="Ingresos totales"
+              icon={BarChart3}
+              loading={statsLoading}
+              value={currencyFormatter(stats?.totalRevenue ?? 0)}
+              hint="Histórico"
+            />
+          </>
         )}
+      </section>
 
-        {/* Últimas Ventas */}
-        <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-          <h2 className="text-lg font-semibold text-gray-900 mb-4">Últimas ventas</h2>
+      <div className={`mt-6 grid gap-6 ${isAdmin ? 'xl:grid-cols-2' : ''}`}>
+        {/* Últimas ventas */}
+        <Card className="overflow-hidden">
+          <CardHeader>
+            <div>
+              <CardTitle>Últimas ventas</CardTitle>
+              <CardDescription>{isAdmin ? 'De toda la tienda' : 'Registradas por ti'}</CardDescription>
+            </div>
+            <Button variant="ghost" size="sm" asChild className="-mr-2">
+              <Link to={salesListPath}>
+                Ver todas
+                <ArrowRight />
+              </Link>
+            </Button>
+          </CardHeader>
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>ID</TableHead>
-                <TableHead>Total</TableHead>
+                <TableHead>Folio</TableHead>
                 <TableHead>Estado</TableHead>
                 <TableHead>Fecha</TableHead>
+                <TableHead className="text-right">Total</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {salesLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <TableRow key={i}>
-                    <TableCell colSpan={4}>
-                      <Skeleton className="h-5 w-full" />
-                    </TableCell>
-                  </TableRow>
-                ))
+                <TableSkeletonRows cols={4} />
               ) : recentSales.length ? (
                 recentSales.map((sale) => (
-                  <TableRow key={sale.id}>
-                    <TableCell className="font-mono text-gray-500">
-                      {sale.id.slice(0, 8)}
-                    </TableCell>
-                    <TableCell className="font-medium">
-                      {currencyFormatter(sale.totalAmount)}
+                  <TableRow
+                    key={sale.id}
+                    className="cursor-pointer"
+                    onClick={() => navigate(`/admin/sales/${sale.id}`)}
+                  >
+                    <TableCell>
+                      <Link
+                        to={`/admin/sales/${sale.id}`}
+                        className="font-mono text-[13px] text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-sm"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        {sale.id.slice(0, 8)}
+                      </Link>
                     </TableCell>
                     <TableCell>
-                      <span className={cn(SALE_STATUS_COLORS[sale.status], 'rounded-full px-2 py-0.5 text-xs')}>
+                      <Badge variant={SALE_STATUS_VARIANT[sale.status]} dot>
                         {SALE_STATUS_LABELS[sale.status]}
-                      </span>
+                      </Badge>
                     </TableCell>
-                    <TableCell className="text-gray-500">
-                      {formatDate(sale.createdAt)}
-                    </TableCell>
+                    <TableCell className="text-muted-foreground">{formatDate(sale.createdAt)}</TableCell>
+                    <TableCell className="text-right font-medium">{currencyFormatter(sale.totalAmount)}</TableCell>
                   </TableRow>
                 ))
               ) : (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-center text-gray-400 py-8">
-                    Sin ventas recientes
+                <TableRow className="hover:bg-transparent">
+                  <TableCell colSpan={4} className="p-0">
+                    <EmptyState
+                      icon={Receipt}
+                      title="Todavía no hay ventas"
+                      description="Las ventas aparecerán aquí en cuanto se registren."
+                      action={
+                        <Button size="sm" asChild>
+                          <Link to="/admin/sales/new">Registrar una venta</Link>
+                        </Button>
+                      }
+                    />
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
-        </div>
+        </Card>
+
+        {/* Productos más vendidos — solo ADMIN */}
+        {isAdmin && (
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <div>
+                <CardTitle>Productos más vendidos</CardTitle>
+                <CardDescription>Por unidades vendidas</CardDescription>
+              </div>
+            </CardHeader>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Producto</TableHead>
+                  <TableHead className="text-right">Unidades</TableHead>
+                  <TableHead className="text-right">Ingresos</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {statsLoading ? (
+                  <TableSkeletonRows cols={3} />
+                ) : stats?.topProducts.length ? (
+                  stats.topProducts.slice(0, 5).map((product) => (
+                    <TableRow key={product.sku}>
+                      <TableCell>
+                        <p className="font-medium text-foreground">{product.productName}</p>
+                        <p className="font-mono text-xs text-muted-foreground">{product.sku}</p>
+                      </TableCell>
+                      <TableCell className="text-right">{product.unitsSold}</TableCell>
+                      <TableCell className="text-right font-medium">{currencyFormatter(product.revenue)}</TableCell>
+                    </TableRow>
+                  ))
+                ) : (
+                  <TableRow className="hover:bg-transparent">
+                    <TableCell colSpan={3} className="p-0">
+                      <EmptyState
+                        icon={Package}
+                        title="Sin datos de productos"
+                        description="El ranking se calcula con las ventas completadas."
+                      />
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </Card>
+        )}
       </div>
     </div>
   )

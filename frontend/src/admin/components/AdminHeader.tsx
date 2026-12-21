@@ -1,43 +1,68 @@
-import { Menu } from 'lucide-react'
+import { Link, useLocation } from 'react-router-dom'
+import { ExternalLink, Menu, PanelLeft, Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
-import { useAuthStore } from '@/auth/store/auth.store'
+import { BrandMark } from '@/components/custom/BrandMark'
 
 interface AdminHeaderProps {
-  onToggleSidebar: () => void
+  collapsed: boolean
+  onToggleCollapsed: () => void
+  mobileNavOpen: boolean
+  onOpenMobileNav: () => void
 }
 
-function getInitials(fullName: string): string {
-  return fullName
-    .split(' ')
-    .slice(0, 2)
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase()
-}
-
-export function AdminHeader({ onToggleSidebar }: AdminHeaderProps) {
-  const user = useAuthStore((s) => s.user)
+export function AdminHeader({ collapsed, onToggleCollapsed, mobileNavOpen, onOpenMobileNav }: AdminHeaderProps) {
+  const { pathname } = useLocation()
+  const onPos = pathname.startsWith('/admin/sales/new')
 
   return (
-    <header className="bg-white border-b border-gray-200 h-16 px-6 flex items-center gap-4 shrink-0">
-      <Button variant="ghost" size="icon" onClick={onToggleSidebar} aria-label="Toggle sidebar">
-        <Menu size={20} />
+    <header className="flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 sm:px-4">
+      {/* Móvil / tablet: abre el menú lateral */}
+      <Button
+        variant="ghost"
+        size="icon"
+        className="lg:hidden"
+        onClick={onOpenMobileNav}
+        aria-label="Abrir menú"
+        aria-expanded={mobileNavOpen}
+      >
+        <Menu className="size-5" />
+      </Button>
+      <Link to="/admin" className="rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+        <BrandMark withWordmark />
+      </Link>
+
+      {/* Escritorio: contrae o expande la barra lateral */}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className="hidden text-muted-foreground lg:inline-flex"
+        onClick={onToggleCollapsed}
+        aria-label={collapsed ? 'Expandir menú lateral' : 'Contraer menú lateral'}
+        aria-expanded={!collapsed}
+        title={collapsed ? 'Expandir menú' : 'Contraer menú'}
+      >
+        <PanelLeft />
       </Button>
 
       <div className="flex-1" />
 
-      <div className="flex items-center gap-2">
-        <div className="w-8 h-8 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 text-white text-xs font-semibold flex items-center justify-center">
-          {user ? getInitials(user.fullName) : '?'}
-        </div>
-        <span className="hidden sm:block text-sm font-medium text-gray-700">{user?.fullName}</span>
-        {user?.role && (
-          <Badge variant="secondary" className="text-xs">
-            {user.role}
-          </Badge>
-        )}
-      </div>
+      <Button variant="ghost" size="sm" className="hidden text-muted-foreground sm:inline-flex" asChild>
+        <Link to="/" target="_blank" rel="noopener">
+          Ver tienda
+          <ExternalLink className="size-3.5" aria-hidden="true" />
+          <span className="sr-only">(se abre en una pestaña nueva)</span>
+        </Link>
+      </Button>
+
+      {/* Acceso directo a la tarea más frecuente del cajero */}
+      {!onPos && (
+        <Button size="sm" asChild>
+          <Link to="/admin/sales/new">
+            <Plus />
+            Nueva venta
+          </Link>
+        </Button>
+      )}
     </header>
   )
 }

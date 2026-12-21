@@ -1,3 +1,4 @@
+import { Loader2 } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -16,7 +17,11 @@ interface ConfirmDialogProps {
   title: string
   description: string
   confirmLabel?: string
+  /** Texto del botón que descarta la acción. */
+  cancelLabel?: string
   variant?: ButtonProps['variant']
+  /** Deshabilita los botones y muestra progreso mientras la acción se ejecuta. */
+  isPending?: boolean
 }
 
 export function ConfirmDialog({
@@ -26,20 +31,24 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = 'Confirmar',
+  cancelLabel = 'Cancelar',
   variant = 'destructive',
+  isPending = false,
 }: ConfirmDialogProps) {
   return (
     <Dialog open={open} onOpenChange={(v) => { if (!v) onCancel() }}>
-      <DialogContent>
+      <DialogContent className="max-w-sm" showClose={false}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel}>
-            Cancelar
+          {/* El foco inicial va a la opción que no cambia nada */}
+          <Button variant="outline" onClick={onCancel} disabled={isPending} data-autofocus>
+            {cancelLabel}
           </Button>
-          <Button variant={variant} onClick={onConfirm}>
+          <Button variant={variant} onClick={onConfirm} disabled={isPending}>
+            {isPending && <Loader2 className="animate-spin" />}
             {confirmLabel}
           </Button>
         </DialogFooter>

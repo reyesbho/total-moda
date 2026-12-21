@@ -1,3 +1,4 @@
+import type { BadgeVariant } from '@/components/ui/badge'
 import type { CreditMovementType } from '@/interfaces'
 
 export const CREDIT_MOVEMENT_LABELS: Record<CreditMovementType, string> = {
@@ -7,9 +8,10 @@ export const CREDIT_MOVEMENT_LABELS: Record<CreditMovementType, string> = {
   REVERSAL: 'Reversión',
 }
 
-export const CREDIT_MOVEMENT_COLORS: Record<CreditMovementType, string> = {
-  CHARGE: 'bg-red-100 text-red-800',
-  PAYMENT: 'bg-green-100 text-green-800',
-  ADJUSTMENT: 'bg-yellow-100 text-yellow-800',
-  REVERSAL: 'bg-gray-100 text-gray-600',
+/** Cargo aumenta la deuda (destructive), abono la reduce (success). */
+export const CREDIT_MOVEMENT_VARIANT: Record<CreditMovementType, BadgeVariant> = {
+  CHARGE: 'destructive',
+  PAYMENT: 'success',
+  ADJUSTMENT: 'warning',
+  REVERSAL: 'secondary',
 }

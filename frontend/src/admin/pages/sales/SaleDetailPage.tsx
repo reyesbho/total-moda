@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Loader2, ShoppingCart } from 'lucide-react'
+import { Link, useParams, useNavigate } from 'react-router-dom'
+import { Loader2, ReceiptText, ShoppingCart, Undo2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { PageHeader } from '@/components/custom/PageHeader'
+import { EmptyState } from '@/components/custom/EmptyState'
 import {
   Table,
   TableBody,
@@ -17,8 +20,8 @@ import { useSale } from '@/admin/hooks/useSale'
 import { useReturnSale } from '@/admin/hooks/useSaleMutations'
 import { useCustomerDetail } from '@/admin/hooks/useCustomerDetail'
 import { useAuthStore } from '@/auth/store/auth.store'
-import { cn, currencyFormatter, formatDate } from '@/lib/utils'
-import { SALE_STATUS_LABELS, SALE_STATUS_COLORS, PAYMENT_LABELS } from '@/constants/sale-status'
+import { currencyFormatter, formatDate } from '@/lib/utils'
+import { SALE_STATUS_LABELS, SALE_STATUS_VARIANT, PAYMENT_LABELS } from '@/constants/sale-status'
 
 export default function SaleDetailPage() {
   const { id } = useParams<{ id: string }>()
@@ -34,14 +37,11 @@ export default function SaleDetailPage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6" role="status" aria-label="Cargando venta">
         <Skeleton className="h-10 w-64" />
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-4">
-            <Skeleton className="h-48 w-full" />
-            <Skeleton className="h-64 w-full" />
-          </div>
-          <Skeleton className="h-48 w-full" />
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+          <Skeleton className="h-72 w-full rounded-xl" />
+          <Skeleton className="h-56 w-full rounded-xl" />
         </div>
       </div>
     )
@@ -49,184 +49,148 @@ export default function SaleDetailPage() {
 
   if (isError || !sale) {
     return (
-      <div className="flex flex-col items-center justify-center py-24 gap-4">
-        <p className="text-muted-foreground">Venta no encontrada</p>
-        <Button variant="outline" onClick={() => navigate(-1)}>
-          Volver
-        </Button>
-      </div>
+      <EmptyState
+        icon={ReceiptText}
+        title="No encontramos esta venta"
+        description="Puede que el enlace sea incorrecto o que la venta ya no exista."
+        className="py-24"
+        action={
+          <Button variant="outline" onClick={() => navigate(-1)}>
+            Volver
+          </Button>
+        }
+      />
     )
   }
 
+  const canContinue = sale.status === 'DRAFT'
+  const canReturn = sale.status === 'COMPLETED' && role === 'ADMIN'
+
+  const details: { label: string; value: React.ReactNode }[] = [
+    { label: 'Método de pago', value: PAYMENT_LABELS[sale.paymentMethod] ?? sale.paymentMethod },
+    { label: 'Completada', value: formatDate(sale.completedAt) },
+    { label: 'Cajero', value: <span className="font-mono text-[13px]">{sale.cashierId.slice(0, 8)}</span> },
+    ...(sale.customerId
+      ? [{
+          label: 'Cliente',
+          value: (
+            <Link to={`/admin/customers/${sale.customerId}`} className="underline decoration-border underline-offset-4 hover:decoration-foreground">
+              {customer?.fullName ?? sale.customerId.slice(0, 8)}
+            </Link>
+          ),
+        }]
+      : []),
+    ...(sale.creditAmount != null ? [{ label: 'Monto a crédito', value: currencyFormatter(sale.creditAmount) }] : []),
+    ...(sale.refundAmount != null ? [{ label: 'Monto reembolsado', value: currencyFormatter(sale.refundAmount) }] : []),
+  ]
+
   return (
     <div>
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" onClick={() => navigate(-1)}>
-          <ArrowLeft className="h-4 w-4" />
-        </Button>
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl font-semibold text-gray-900">
-              Venta #{sale.id.slice(0, 8)}
-            </h1>
-            <Badge className={cn('text-xs border-0', SALE_STATUS_COLORS[sale.status])}>
-              {SALE_STATUS_LABELS[sale.status]}
-            </Badge>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Creada el {formatDate(sale.createdAt)}
-          </p>
-        </div>
-      </div>
-
-      <div className="grid lg:grid-cols-3 gap-6 mt-6">
-        <div className="lg:col-span-2 space-y-4">
-          <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold mb-4">Información</h2>
-            <div className="grid grid-cols-2 gap-4 text-sm">
-              <div>
-                <p className="text-gray-500">Método de pago</p>
-                <p className="font-medium mt-0.5">
-                  {PAYMENT_LABELS[sale.paymentMethod] ?? sale.paymentMethod}
-                </p>
-              </div>
-              <div>
-                <p className="text-gray-500">Estado</p>
-                <Badge className={cn('text-xs mt-0.5 border-0', SALE_STATUS_COLORS[sale.status])}>
-                  {SALE_STATUS_LABELS[sale.status]}
-                </Badge>
-              </div>
-              <div>
-                <p className="text-gray-500">Cajero</p>
-                <p className="font-mono text-xs mt-0.5">{sale.cashierId.slice(0, 8)}</p>
-              </div>
-              <div>
-                <p className="text-gray-500">Completada</p>
-                <p className="font-medium mt-0.5">
-                  {formatDate(sale.completedAt)}
-                </p>
-              </div>
-              {sale.customerId && (
-                <div>
-                  <p className="text-gray-500">Cliente</p>
-                  <p className="font-medium mt-0.5">
-                    {customer?.fullName ?? sale.customerId.slice(0, 8)}
-                  </p>
-                </div>
-              )}
-              {sale.creditAmount != null && (
-                <div>
-                  <p className="text-gray-500">Monto a crédito</p>
-                  <p className="font-medium mt-0.5">
-                    {currencyFormatter(sale.creditAmount)}
-                  </p>
-                </div>
-              )}
-              {sale.refundAmount != null && (
-                <div>
-                  <p className="text-gray-500">Monto reembolsado</p>
-                  <p className="font-medium mt-0.5">
-                    {currencyFormatter(sale.refundAmount)}
-                  </p>
-                </div>
-              )}
-            </div>
-            {sale.notes && (
-              <div className="mt-4 border-t pt-4 text-sm">
-                <span className="text-gray-500">Notas: </span>
-                <span>{sale.notes}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold mb-4">Ítems</h2>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Producto</TableHead>
-                  <TableHead>Talla</TableHead>
-                  <TableHead>Color</TableHead>
-                  <TableHead>SKU</TableHead>
-                  <TableHead>Precio unit.</TableHead>
-                  <TableHead>Cant.</TableHead>
-                  <TableHead>Subtotal</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {sale.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">{item.productName}</TableCell>
-                    <TableCell>{item.size}</TableCell>
-                    <TableCell>{item.color}</TableCell>
-                    <TableCell className="font-mono text-xs text-gray-500">
-                      {item.sku}
-                    </TableCell>
-                    <TableCell>
-                      {item.discountName ? (
-                        <div className="flex flex-col gap-0.5">
-                          <span className="line-through text-gray-400 text-xs">
-                            {currencyFormatter(item.originalPrice)}
-                          </span>
-                          <span className="text-green-600 font-medium">
-                            {currencyFormatter(item.unitPrice)}
-                          </span>
-                          <Badge className="text-xs bg-green-100 text-green-800 border-0 w-fit">
-                            {item.discountName}
-                          </Badge>
-                        </div>
-                      ) : (
-                        currencyFormatter(item.unitPrice)
-                      )}
-                    </TableCell>
-                    <TableCell>{item.quantity}</TableCell>
-                    <TableCell>{currencyFormatter(item.subtotal)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-            <div className="flex justify-end mt-4">
-              <span className="text-xl font-bold text-gray-900">
-                Total: {currencyFormatter(sale.totalAmount)}
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div>
-          <div className="bg-white rounded-xl border border-gray-200 p-6 shadow-sm">
-            <h2 className="text-lg font-semibold mb-4">Acciones</h2>
-
-            {sale.status === 'DRAFT' && (
-              <Button
-                className="w-full"
-                onClick={() => navigate(`/admin/sales/new?saleId=${sale.id}`)}
-              >
-                <ShoppingCart className="mr-2 h-4 w-4" />
-                Continuar en POS
+      <PageHeader
+        title={<>Venta <span className="font-mono">#{sale.id.slice(0, 8)}</span></>}
+        badge={
+          <Badge variant={SALE_STATUS_VARIANT[sale.status]} dot>
+            {SALE_STATUS_LABELS[sale.status]}
+          </Badge>
+        }
+        description={`Creada el ${formatDate(sale.createdAt)}`}
+        onBack={() => navigate(-1)}
+        actions={
+          <>
+            {canContinue && (
+              <Button onClick={() => navigate(`/admin/sales/new?saleId=${sale.id}`)}>
+                <ShoppingCart />
+                Continuar venta
               </Button>
             )}
-
-            {sale.status === 'COMPLETED' && role === 'ADMIN' && (
-              <Button
-                variant="outline"
-                className="w-full"
-                disabled={returnSale.isPending}
-                onClick={() => setConfirmReturn(true)}
-              >
-                {returnSale.isPending && (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                )}
+            {canReturn && (
+              <Button variant="outline" disabled={returnSale.isPending} onClick={() => setConfirmReturn(true)}>
+                {returnSale.isPending ? <Loader2 className="animate-spin" /> : <Undo2 />}
                 Registrar devolución
               </Button>
             )}
+          </>
+        }
+      />
 
-            {(sale.status === 'CANCELLED' || sale.status === 'RETURNED') && (
-              <p className="text-sm text-muted-foreground text-center">
-                Esta venta no tiene acciones disponibles.
-              </p>
-            )}
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <Card className="overflow-hidden">
+          <CardHeader>
+            <CardTitle>Artículos</CardTitle>
+          </CardHeader>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Producto</TableHead>
+                <TableHead className="text-right">Precio unit.</TableHead>
+                <TableHead className="text-right">Cant.</TableHead>
+                <TableHead className="text-right">Subtotal</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {sale.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <p className="font-medium text-foreground">{item.productName}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {item.size} · {item.color} · <span className="font-mono">{item.sku}</span>
+                    </p>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {item.discountName ? (
+                      <div className="flex flex-col items-end gap-1">
+                        <span className="text-xs text-muted-foreground line-through">
+                          {currencyFormatter(item.originalPrice)}
+                        </span>
+                        <span className="font-medium text-brand">{currencyFormatter(item.unitPrice)}</span>
+                        <Badge variant="brand">{item.discountName}</Badge>
+                      </div>
+                    ) : (
+                      currencyFormatter(item.unitPrice)
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right">{item.quantity}</TableCell>
+                  <TableCell className="text-right font-medium">{currencyFormatter(item.subtotal)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <div className="flex items-baseline justify-between border-t bg-canvas px-5 py-4">
+            <span className="text-sm font-medium text-muted-foreground">Total</span>
+            <span className="text-2xl font-semibold tracking-tight tabular-nums">{currencyFormatter(sale.totalAmount)}</span>
           </div>
+        </Card>
+
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Detalles</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <dl className="divide-y text-sm">
+                {details.map(({ label, value }) => (
+                  <div key={label} className="flex items-center justify-between gap-4 py-2.5 first:pt-0 last:pb-0">
+                    <dt className="text-muted-foreground">{label}</dt>
+                    <dd className="text-right font-medium text-foreground">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              {sale.notes && (
+                <div className="mt-4 rounded-lg bg-canvas p-3 text-sm">
+                  <p className="text-xs font-medium text-muted-foreground">Notas</p>
+                  <p className="mt-1">{sale.notes}</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {!canContinue && !canReturn && (
+            <p className="px-1 text-[13px] text-muted-foreground">
+              {sale.status === 'COMPLETED'
+                ? 'Solo un administrador puede registrar la devolución de esta venta.'
+                : 'Esta venta está cerrada y no admite más acciones.'}
+            </p>
+          )}
         </div>
       </div>
 

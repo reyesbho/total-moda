@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useLocation, useNavigate } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { AlertCircle, Eye, EyeOff, Loader2 } from 'lucide-react'
 import axios from 'axios'
 import { useAuthStore } from '@/auth/store/auth.store'
 import { postLoginPath } from '@/auth/lib/redirect'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Card, CardContent } from '@/components/ui/card'
+import { BrandMark } from '@/components/custom/BrandMark'
+import { FieldError } from '@/components/custom/FieldError'
 
 interface LoginFormValues {
   email: string
@@ -21,6 +22,7 @@ export default function LoginPage() {
   const login = useAuthStore((s) => s.login)
   const [isLoading, setIsLoading] = useState(false)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [showPassword, setShowPassword] = useState(false)
 
   const {
     register,
@@ -47,72 +49,105 @@ export default function LoginPage() {
   }
 
   return (
-    <Card className="overflow-hidden p-0">
-      <CardContent className="grid p-0 md:grid-cols-2">
-        <form className="p-6 md:p-8" onSubmit={handleSubmit(onSubmit)} noValidate>
-          <div className="flex flex-col gap-6">
-            <div className="flex flex-col items-start gap-1">
-              <div className="flex h-10 w-10 items-center justify-center rounded-md bg-primary font-bold text-primary-foreground font-['Montserrat']">
-                TM
-              </div>
-              <h1 className="text-2xl font-bold">Ingresar</h1>
-            </div>
+    <div className="grid min-h-svh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <div className="flex flex-col px-6 py-8 sm:px-10">
+        <Link to="/" className="w-fit rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          <BrandMark withWordmark />
+        </Link>
 
-            <div className="flex flex-col gap-4">
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  placeholder="correo@ejemplo.com"
-                  {...register('email', {
-                    required: 'El email es requerido',
-                    pattern: {
-                      value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
-                      message: 'Email inválido',
-                    },
-                  })}
-                />
-                {errors.email && (
-                  <p className="text-sm text-destructive">{errors.email.message}</p>
-                )}
-              </div>
+        <div className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center py-12">
+          <h1 className="text-2xl font-semibold tracking-tight">Inicia sesión</h1>
+          <p className="mt-1.5 text-sm text-muted-foreground">Usa la cuenta que te dio quien administra la tienda.</p>
 
-              <div className="flex flex-col gap-2">
-                <Label htmlFor="password">Contraseña</Label>
-                <Input
-                  id="password"
-                  type="password"
-                  placeholder="••••••••"
-                  {...register('password', {
-                    required: 'La contraseña es requerida',
-                  })}
-                />
-                {errors.password && (
-                  <p className="text-sm text-destructive">{errors.password.message}</p>
-                )}
-              </div>
-            </div>
-
+          <form className="mt-8 flex flex-col gap-5" onSubmit={handleSubmit(onSubmit)} noValidate>
             {errorMessage && (
-              <p className="text-sm text-destructive">{errorMessage}</p>
+              <div
+                role="alert"
+                className="flex gap-2.5 rounded-lg border border-destructive/20 bg-destructive-soft px-3.5 py-3 text-sm text-destructive"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+                <div>
+                  <p className="font-medium">{errorMessage}</p>
+                  <p className="mt-0.5 text-destructive/90">Revisa tu correo y contraseña e inténtalo de nuevo.</p>
+                </div>
+              </div>
             )}
 
-            <Button type="submit" className="w-full" disabled={isLoading}>
-              {isLoading ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Ingresando...
-                </>
-              ) : (
-                'Ingresar'
-              )}
-            </Button>
-          </div>
-        </form>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="email">Correo electrónico</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="username"
+                inputMode="email"
+                autoFocus
+                placeholder="nombre@correo.com"
+                className="h-10"
+                aria-invalid={!!errors.email}
+                aria-describedby={errors.email ? 'email-error' : undefined}
+                {...register('email', {
+                  required: 'Escribe tu correo electrónico',
+                  pattern: {
+                    value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                    message: 'Escribe un correo válido, por ejemplo nombre@correo.com',
+                  },
+                })}
+              />
+              <FieldError id="email-error">{errors.email?.message}</FieldError>
+            </div>
 
-        <div className="hidden bg-muted md:block" />
-      </CardContent>
-    </Card>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="password">Contraseña</Label>
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="current-password"
+                  className="h-10 pr-11"
+                  aria-invalid={!!errors.password}
+                  aria-describedby={errors.password ? 'password-error' : undefined}
+                  {...register('password', {
+                    required: 'Escribe tu contraseña',
+                  })}
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((v) => !v)}
+                  className="absolute right-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  aria-pressed={showPassword}
+                >
+                  {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
+              <FieldError id="password-error">{errors.password?.message}</FieldError>
+            </div>
+
+            <Button type="submit" size="lg" className="mt-1 w-full" disabled={isLoading}>
+              {isLoading && <Loader2 className="animate-spin" />}
+              {isLoading ? 'Iniciando sesión…' : 'Iniciar sesión'}
+            </Button>
+          </form>
+
+          <p className="mt-8 text-sm text-muted-foreground">
+            ¿Buscas el catálogo?{' '}
+            <Link to="/products" className="font-medium text-foreground underline underline-offset-4 decoration-border hover:decoration-foreground">
+              Ver productos
+            </Link>
+          </p>
+        </div>
+      </div>
+
+      {/* Panel de marca — solo escritorio */}
+      <div className="relative hidden overflow-hidden bg-brand lg:block" aria-hidden="true">
+        <div className="absolute inset-0 bg-[radial-gradient(120%_80%_at_100%_0%,oklch(0.58_0.2_14)_0%,transparent_60%)]" />
+        <div className="relative flex h-full flex-col justify-end p-12 text-brand-foreground">
+          <p className="font-montserrat text-5xl font-bold leading-none tracking-tight xl:text-6xl">TotalModa</p>
+          <p className="mt-5 max-w-sm text-base leading-relaxed text-brand-foreground/80">
+            Ventas, inventario, clientes y catálogo de la tienda en un solo lugar.
+          </p>
+        </div>
+      </div>
+    </div>
   )
 }
