@@ -10,4 +10,4 @@ Desarrollador trabajando en TotalModa Frontend — proyecto React/TypeScript pro
 - Prefiere arquitectura por dominios autocontenidos (shop, admin, auth) sin importaciones cruzadas
 - Conoce bien los patrones shadcn/Radix para componentes UI
 - Espera código listo para producción: tipado estricto, sin `any`, accesibilidad básica (aria-*, roles)
-- No necesita tests — no hay test runner configurado en el proyecto
+- Tests: Vitest + Testing Library desde 2026-12-21 (`npm test`, corre en CI); cubrir la lógica crítica nueva

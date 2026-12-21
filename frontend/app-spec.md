@@ -201,7 +201,6 @@ AdminSidebar (bg-white border-r, toggle w-64 ↔ w-18, transition-all duration-3
 ```
 bg-white border-b border-gray-200 px-6 py-4 h-16
   ├── Button toggle sidebar (Menu icon)
-  ├── SearchBar (w-full max-w-md, global — pendiente de definir scope)
   └── Acciones
         ├── Bell       (notificaciones — futuro)
         └── Avatar     (w-8 h-8 rounded-full, gradient blue→purple)
@@ -687,6 +686,10 @@ refrescar el saldo del cliente al completar/devolver una venta a crédito).
 
 ---
 
-## 10. Decisiones de diseño pendientes
+## 10. Decisiones de diseño
 
-1. **Búsqueda global en AdminHeader:** scope pendiente — puede filtrar productos, variantes por SKU, o redirigir a páginas específicas.
+No hay decisiones pendientes.
+
+**Resueltas:**
+
+1. **Búsqueda global en AdminHeader — descartada (2026-12-21).** Cada página del panel ya tiene su propia búsqueda (productos, inventario por SKU/código de barras, clientes, ventas), así que el header no lleva SearchBar.
