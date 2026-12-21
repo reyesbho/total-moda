@@ -38,7 +38,15 @@ interface EditFormValues {
   fullName: string
   email: string
   role: 'ADMIN' | 'CAJERO'
+  newPassword: string
+  confirmPassword: string
 }
+
+// Igual que el backend (CreateUserRequest / UpdateUserRequest).
+const PASSWORD_RULES = {
+  minLength: { value: 8, message: 'Mínimo 8 caracteres' },
+  maxLength: { value: 100, message: 'Máximo 100 caracteres' },
+} as const
 
 interface DialogState {
   open: boolean
@@ -73,11 +81,18 @@ function UserDialog({
     setValue: setValueEdit,
     watch: watchEdit,
     reset: resetEdit,
+    getValues: getValuesEdit,
     formState: { errors: errorsEdit },
   } = useForm<EditFormValues>({
     defaultValues: isEditing
-      ? { fullName: state.editing!.fullName, email: state.editing!.email, role: state.editing!.role }
-      : { fullName: '', email: '', role: 'CAJERO' },
+      ? {
+          fullName: state.editing!.fullName,
+          email: state.editing!.email,
+          role: state.editing!.role,
+          newPassword: '',
+          confirmPassword: '',
+        }
+      : { fullName: '', email: '', role: 'CAJERO', newPassword: '', confirmPassword: '' },
   })
 
   const isPending = createMutation.isPending || updateMutation.isPending
@@ -91,9 +106,10 @@ function UserDialog({
     })
   }
 
-  function onSubmitEdit(values: EditFormValues) {
+  function onSubmitEdit({ newPassword, confirmPassword: _confirm, ...values }: EditFormValues) {
     updateMutation.mutate(
-      { id: state.editing!.id, ...values },
+      // La contraseña solo se envía si se escribió una nueva: vacía = no cambiarla.
+      { id: state.editing!.id, ...values, ...(newPassword ? { password: newPassword } : {}) },
       {
         onSuccess: () => {
           resetEdit()
@@ -151,6 +167,50 @@ function UserDialog({
               </Select>
             </div>
 
+            <fieldset className="flex flex-col gap-4 border-t border-gray-200 pt-4">
+              <legend className="sr-only">Cambiar contraseña</legend>
+              <p className="text-sm text-muted-foreground">
+                Cambiar contraseña <span className="text-xs">(opcional — déjala vacía para conservar la actual)</span>
+              </p>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-newPassword">Nueva contraseña</Label>
+                <Input
+                  id="edit-newPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  {...registerEdit('newPassword', PASSWORD_RULES)}
+                  aria-invalid={!!errorsEdit.newPassword}
+                  aria-describedby="edit-password-hint"
+                />
+                {errorsEdit.newPassword && (
+                  <p className="text-xs text-destructive">{errorsEdit.newPassword.message}</p>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="edit-confirmPassword">Confirmar contraseña</Label>
+                <Input
+                  id="edit-confirmPassword"
+                  type="password"
+                  autoComplete="new-password"
+                  {...registerEdit('confirmPassword', {
+                    validate: (value) =>
+                      value === getValuesEdit('newPassword') || 'Las contraseñas no coinciden',
+                  })}
+                  aria-invalid={!!errorsEdit.confirmPassword}
+                />
+                {errorsEdit.confirmPassword && (
+                  <p className="text-xs text-destructive">{errorsEdit.confirmPassword.message}</p>
+                )}
+              </div>
+
+              <p id="edit-password-hint" className="text-xs text-muted-foreground">
+                Al cambiarla se cierran todas las sesiones de este usuario; si es tu cuenta, tendrás que volver a
+                iniciar sesión.
+              </p>
+            </fieldset>
+
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose}>
                 Cancelar
@@ -205,7 +265,8 @@ function UserDialog({
             <Input
               id="create-password"
               type="password"
-              {...registerCreate('password', { required: 'La contraseña es requerida', minLength: { value: 6, message: 'Mínimo 6 caracteres' } })}
+              autoComplete="new-password"
+              {...registerCreate('password', { required: 'La contraseña es requerida', ...PASSWORD_RULES })}
               aria-invalid={!!errorsCreate.password}
             />
             {errorsCreate.password && (
