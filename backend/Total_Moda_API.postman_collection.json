@@ -1,12 +1,15 @@
 {
   "info": {
     "name": "Total Moda API",
-    "description": "Colección completa del backend Total Moda. Todos los endpoints pasan por el gateway en {{base_url}}.\n\n**Setup:**\n1. Login → el token se guarda automáticamente en {{token}}\n2. Todos los requests protegidos usan Bearer {{token}}\n\n**Variables de entorno necesarias:**\n- `base_url`: http://localhost:8080\n- `token`: se autocompleta al hacer login",
+    "description": "Colección completa del backend Total Moda. Todos los endpoints pasan por el gateway en {{base_url}}.\n\n**Setup:**\n1. Login → el token se guarda automáticamente en {{token}}\n2. Todos los requests protegidos usan Bearer {{token}}\n\n**Variables de entorno necesarias:**\n- `base_url`: http://localhost:8080\n- `token`: se autocompleta al hacer login\n- `admin_password`, `cajero_password`, `new_user_password`: defínelas en tu entorno local de Postman (nunca las guardes en la colección)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
     { "key": "base_url",        "value": "http://localhost:8080", "type": "string" },
     { "key": "token",           "value": "",                      "type": "string" },
+    { "key": "admin_password",  "value": "",                      "type": "string" },
+    { "key": "cajero_password", "value": "",                      "type": "string" },
+    { "key": "new_user_password", "value": "",                    "type": "string" },
     { "key": "product_id",      "value": "",                      "type": "string" },
     { "key": "variant_id",      "value": "",                      "type": "string" },
     { "key": "sale_id",         "value": "",                      "type": "string" },
@@ -51,7 +54,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"admin@totalmoda.com\",\n  \"password\": \"Admin@TM2024\"\n}"
+              "raw": "{\n  \"email\": \"admin@totalmoda.com\",\n  \"password\": \"{{admin_password}}\"\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/auth/login", "host": ["{{base_url}}"], "path": ["api","v1","auth","login"] }
           }
@@ -78,7 +81,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"cajero@totalmoda.com\",\n  \"password\": \"Cajero@TM2024\"\n}"
+              "raw": "{\n  \"email\": \"cajero@totalmoda.com\",\n  \"password\": \"{{cajero_password}}\"\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/auth/login", "host": ["{{base_url}}"], "path": ["api","v1","auth","login"] }
           }
@@ -157,7 +160,7 @@
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"email\": \"cajero1@totalmoda.com\",\n  \"password\": \"Cajero@1234\",\n  \"fullName\": \"Juan Pérez\",\n  \"role\": \"CAJERO\"\n}"
+              "raw": "{\n  \"email\": \"cajero1@totalmoda.com\",\n  \"password\": \"{{new_user_password}}\",\n  \"fullName\": \"Juan Pérez\",\n  \"role\": \"CAJERO\"\n}"
             },
             "url": { "raw": "{{base_url}}/api/v1/auth/users", "host": ["{{base_url}}"], "path": ["api","v1","auth","users"] }
           }

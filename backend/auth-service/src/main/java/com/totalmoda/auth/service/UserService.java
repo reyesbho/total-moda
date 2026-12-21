@@ -8,6 +8,7 @@ import com.totalmoda.auth.entity.User;
 import com.totalmoda.auth.exception.EmailAlreadyExistsException;
 import com.totalmoda.auth.exception.UserNotFoundException;
 import com.totalmoda.auth.repository.RoleRepository;
+import com.totalmoda.auth.repository.SessionRepository;
 import com.totalmoda.auth.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -16,6 +17,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Service
@@ -25,6 +27,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SessionRepository sessionRepository;
 
     @Transactional(readOnly = true)
     public Page<UserResponse> listUsers(Pageable pageable) {
@@ -81,6 +84,8 @@ public class UserService {
         }
         if (request.getPassword() != null) {
             user.setPassword(passwordEncoder.encode(request.getPassword()));
+            // Quien tuviera la contraseña anterior pierde también sus tokens vigentes.
+            sessionRepository.revokeAllActiveByUserId(user.getId(), Instant.now());
         }
         if (request.getRole() != null) {
             user.setRole(findRoleOrThrow(request.getRole()));

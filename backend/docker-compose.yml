@@ -44,6 +44,8 @@ services:
       DB_USER: ${DB_USER:-postgres}
       DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en backend/.env}
       JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en backend/.env}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@totalmoda.com}
+      ADMIN_INITIAL_PASSWORD: ${ADMIN_INITIAL_PASSWORD:-}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}

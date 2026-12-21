@@ -1,6 +1,7 @@
 package com.totalmoda.auth.dto.request;
 
 import jakarta.validation.constraints.*;
+import com.totalmoda.auth.validation.NotCompromisedPassword;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -19,6 +20,7 @@ public class CreateUserRequest {
 
     @NotBlank(message = "Contraseña es requerida")
     @Size(min = 8, max = 100, message = "La contraseña debe tener entre 8 y 100 caracteres")
+    @NotCompromisedPassword
     private String password;
 
     @NotBlank(message = "Nombre completo es requerido")

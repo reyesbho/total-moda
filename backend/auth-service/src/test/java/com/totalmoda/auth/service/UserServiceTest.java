@@ -8,6 +8,7 @@ import com.totalmoda.auth.entity.User;
 import com.totalmoda.auth.exception.EmailAlreadyExistsException;
 import com.totalmoda.auth.exception.UserNotFoundException;
 import com.totalmoda.auth.repository.RoleRepository;
+import com.totalmoda.auth.repository.SessionRepository;
 import com.totalmoda.auth.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.*;
 
@@ -32,6 +34,7 @@ class UserServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private RoleRepository roleRepository;
     @Mock private PasswordEncoder passwordEncoder;
+    @Mock private SessionRepository sessionRepository;
 
     @InjectMocks
     private UserService userService;
@@ -155,6 +158,7 @@ class UserServiceTest {
         userService.updateUser(existingUser.getId(), request);
 
         verify(passwordEncoder).encode("newpassword123");
+        verify(sessionRepository).revokeAllActiveByUserId(eq(existingUser.getId()), any());
     }
 
     @Test
