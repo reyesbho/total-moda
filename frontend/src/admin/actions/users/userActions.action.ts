@@ -13,6 +13,8 @@ export interface UpdateUserPayload {
   fullName?: string
   role?: 'ADMIN' | 'CAJERO'
   active?: boolean
+  /** Solo se envía para cambiarla; el backend revoca las sesiones del usuario. */
+  password?: string
 }
 
 export async function createUserAction(payload: CreateUserPayload): Promise<User> {
