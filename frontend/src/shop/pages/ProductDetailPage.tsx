@@ -1,11 +1,12 @@
 import { useState, useMemo } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { MessageCircle, Package, Share2 } from 'lucide-react'
+import { ChevronRight, MessageCircle, Share2, Shirt } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import ProductsGrid from '@/shop/components/ProductsGrid'
+import { EmptyState } from '@/components/custom/EmptyState'
 import { useProductDetail } from '@/shop/hooks/useProductDetail'
 import { useProducts } from '@/shop/hooks/useProducts'
 import { useVariantAvailability } from '@/shop/hooks/useVariantAvailability'
@@ -20,10 +21,10 @@ import type { ProductImage, ProductVariant, VariantAvailability } from '@/interf
 
 function DetailSkeleton() {
   return (
-    <div className="container mx-auto px-4 lg:px-8 py-8">
-      <Skeleton className="h-4 w-48 mb-8" />
-      <div className="grid lg:grid-cols-2 gap-12">
-        <Skeleton className="aspect-square rounded-xl" />
+    <div className="shop-container py-8" role="status" aria-label="Cargando producto">
+      <Skeleton className="mb-8 h-4 w-48" />
+      <div className="grid gap-10 lg:grid-cols-2 lg:gap-16">
+        <Skeleton className="aspect-[4/5] rounded-xl" />
         <div className="space-y-4">
           <Skeleton className="h-3 w-32" />
           <Skeleton className="h-8 w-3/4" />
@@ -54,35 +55,37 @@ function Gallery({ images, productName }: GalleryProps) {
 
   if (sorted.length === 0) {
     return (
-      <div className="aspect-square rounded-xl bg-muted flex items-center justify-center">
-        <Package className="h-24 w-24 text-muted-foreground" strokeWidth={1} />
+      <div className="flex aspect-[4/5] items-center justify-center rounded-xl bg-muted">
+        <Shirt className="size-16 text-muted-foreground/60" strokeWidth={1} aria-hidden="true" />
       </div>
     )
   }
 
   return (
-    <div>
-      <div className="aspect-square rounded-xl overflow-hidden bg-muted">
+    <div className="lg:sticky lg:top-24 lg:self-start">
+      <div className="aspect-[4/5] overflow-hidden rounded-xl bg-muted">
         <img
           src={selected.imageUrl}
-          alt={productName}
-          className="object-cover w-full h-full"
+          alt={sorted.length > 1 ? `${productName}, imagen ${selectedIndex + 1} de ${sorted.length}` : productName}
+          className="size-full object-cover"
         />
       </div>
       {sorted.length > 1 && (
-        <div className="flex gap-2 mt-3 flex-wrap">
+        <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Imágenes del producto">
           {sorted.map((img, i) => (
             <button
               key={img.id}
+              type="button"
               onClick={() => setSelectedIndex(i)}
               className={cn(
-                'w-16 h-16 rounded-md overflow-hidden border-2 transition-all flex-shrink-0',
-                i === selectedIndex ? 'ring-2 ring-primary border-primary' : 'border-transparent hover:border-muted-foreground'
+                'size-16 shrink-0 overflow-hidden rounded-lg border-2 transition-colors sm:size-20',
+                'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                i === selectedIndex ? 'border-foreground' : 'border-transparent opacity-80 hover:opacity-100'
               )}
               aria-label={`Ver imagen ${i + 1}`}
               aria-pressed={i === selectedIndex}
             >
-              <img src={img.imageUrl} alt="" className="object-cover w-full h-full" />
+              <img src={img.imageUrl} alt="" className="size-full object-cover" />
             </button>
           ))}
         </div>
@@ -106,7 +109,7 @@ interface VariantSelectorProps {
   onSelect: (variant: ProductVariant) => void
 }
 
-const soldOutClass = 'line-through text-muted-foreground decoration-1'
+const soldOutClass = 'line-through text-muted-foreground decoration-1 border-dashed'
 
 function VariantSelector({ variants, selectedVariant, availability, onSelect }: VariantSelectorProps) {
   const activeVariants = useMemo(() => variants.filter((v) => v.active), [variants])
@@ -155,10 +158,12 @@ function VariantSelector({ variants, selectedVariant, availability, onSelect }: 
   if (activeVariants.length === 0) return null
 
   return (
-    <div className="mt-6 space-y-4">
+    <div className="mt-8 space-y-6">
       <div>
-        <p className="text-sm font-medium mb-2">Talla</p>
-        <div className="flex flex-wrap gap-2">
+        <p className="mb-2.5 text-sm font-medium" id="size-label">
+          Talla{selectedVariant && <span className="font-normal text-muted-foreground">: {selectedVariant.size}</span>}
+        </p>
+        <div className="flex flex-wrap gap-2" role="group" aria-labelledby="size-label">
           {sizes.map((v) => {
             const soldOut = isSizeSoldOut(v.size)
             const selected = selectedVariant?.size === v.size
@@ -166,8 +171,7 @@ function VariantSelector({ variants, selectedVariant, availability, onSelect }: 
               <Button
                 key={v.size}
                 variant={selected ? 'default' : 'outline'}
-                size="sm"
-                className={cn(soldOut && !selected && soldOutClass)}
+                className={cn('min-w-12', soldOut && !selected && soldOutClass)}
                 onClick={() => handleSizeSelect(v.size)}
                 aria-pressed={selected}
                 aria-label={soldOut ? `${v.size} (agotada)` : v.size}
@@ -181,8 +185,10 @@ function VariantSelector({ variants, selectedVariant, availability, onSelect }: 
 
       {selectedSize && colorsForSize.length > 0 && (
         <div>
-          <p className="text-sm font-medium mb-2">Color</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="mb-2.5 text-sm font-medium" id="color-label">
+            Color{selectedVariant && <span className="font-normal text-muted-foreground">: {selectedVariant.color}</span>}
+          </p>
+          <div className="flex flex-wrap gap-2" role="group" aria-labelledby="color-label">
             {colorsForSize.map((v) => {
               const soldOut = isSoldOut(v, availability)
               const selected = selectedVariant?.color === v.color
@@ -190,8 +196,7 @@ function VariantSelector({ variants, selectedVariant, availability, onSelect }: 
                 <Button
                   key={v.color}
                   variant={selected ? 'default' : 'outline'}
-                  size="sm"
-                  className={cn(soldOut && !selected && soldOutClass)}
+                  className={cn('min-w-12', soldOut && !selected && soldOutClass)}
                   onClick={() => handleColorSelect(v.color)}
                   aria-pressed={selected}
                   aria-label={soldOut ? `${v.color} (agotado)` : v.color}
@@ -211,14 +216,14 @@ function VariantSelector({ variants, selectedVariant, availability, onSelect }: 
 
 function AvailabilityStatus({ info }: { info: VariantAvailability | undefined }) {
   if (!info) {
-    return <p className="text-sm text-muted-foreground italic">Disponible solo en tienda física</p>
+    return <p className="text-sm text-muted-foreground">Disponible solo en tienda física</p>
   }
   if (!info.available) {
     return <p className="text-sm font-medium text-muted-foreground">Agotado en esta talla y color</p>
   }
   return (
-    <p className={cn('flex items-center gap-2 text-sm font-medium', info.lowStock ? 'text-amber-600' : 'text-green-700')}>
-      <span className={cn('h-2 w-2 rounded-full', info.lowStock ? 'bg-amber-500' : 'bg-green-600')} aria-hidden="true" />
+    <p className={cn('flex items-center gap-2 text-sm font-medium', info.lowStock ? 'text-warning' : 'text-success')}>
+      <span className="size-2 rounded-full bg-current" aria-hidden="true" />
       {info.lowStock ? '¡Últimas piezas en tienda!' : 'Disponible en tienda'}
     </p>
   )
@@ -279,8 +284,17 @@ const ProductDetailPage: React.FC = () => {
 
   if (!product) {
     return (
-      <div className="container mx-auto px-4 lg:px-8 py-16 text-center text-muted-foreground">
-        Producto no encontrado.
+      <div className="shop-container py-16">
+        <EmptyState
+          icon={Shirt}
+          title="Este producto ya no está disponible"
+          description="Puede que se haya agotado o retirado del catálogo."
+          action={
+            <Button asChild>
+              <Link to="/products">Ver el catálogo</Link>
+            </Button>
+          }
+        />
       </div>
     )
   }
@@ -305,45 +319,41 @@ const ProductDetailPage: React.FC = () => {
         }
       />
 
-      <div className="container mx-auto px-4 lg:px-8 py-8">
-        {/* Breadcrumb */}
-        <nav className="text-sm text-muted-foreground mb-8" aria-label="Breadcrumb">
-          <Link to="/" className="hover:text-foreground transition-colors">Inicio</Link>
-          <span className="mx-2">&rsaquo;</span>
-          <Link to="/products" className="hover:text-foreground transition-colors">Catálogo</Link>
-          <span className="mx-2">&rsaquo;</span>
-          <span className="text-foreground">{product.name}</span>
+      <div className="shop-container py-6 sm:py-8">
+        {/* Migas de pan */}
+        <nav className="mb-6 text-[13px] text-muted-foreground sm:mb-8" aria-label="Ruta de navegación">
+          <ol className="flex flex-wrap items-center gap-1.5">
+            <li><Link to="/" className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Inicio</Link></li>
+            <li aria-hidden="true"><ChevronRight className="size-3.5" /></li>
+            <li><Link to="/products" className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Catálogo</Link></li>
+            <li aria-hidden="true"><ChevronRight className="size-3.5" /></li>
+            <li className="max-w-[16rem] truncate text-foreground" aria-current="page">{product.name}</li>
+          </ol>
         </nav>
 
         {/* Grid detalle */}
-        <div className="grid lg:grid-cols-2 gap-12">
+        <div className="grid gap-8 lg:grid-cols-2 lg:gap-16">
           {/* Columna galería */}
           <Gallery images={product.images} productName={product.name} />
 
           {/* Columna info */}
           <div>
-            <p className="text-xs uppercase text-muted-foreground tracking-wider">
-              {product.categoryName} / {product.subcategoryName}
+            <p className="text-sm text-muted-foreground">
+              {[product.brandName, product.categoryName, product.subcategoryName].filter(Boolean).join(' · ')}
             </p>
 
-            <h1 className="text-3xl font-light mt-2">{product.name}</h1>
-
-            {product.brandName && (
-              <p className="text-sm text-muted-foreground mt-1">{product.brandName}</p>
-            )}
+            <h1 className="mt-1.5 text-[1.75rem] font-semibold leading-tight tracking-tight sm:text-[2rem]">{product.name}</h1>
 
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <PriceTag price={displayPrice} finalPrice={displayFinalPrice} size="lg" />
               {product.discount && <DiscountBadge discount={product.discount} />}
             </div>
             {product.discount && (
-              <p className="text-sm text-red-600 mt-1">{product.discount.name}</p>
+              <p className="mt-1.5 text-sm font-medium text-brand">{product.discount.name}</p>
             )}
 
-            <Separator className="mt-4" />
-
             {product.description && (
-              <p className="text-sm text-muted-foreground mt-4 leading-relaxed">
+              <p className="mt-6 max-w-prose text-[15px] leading-relaxed text-muted-foreground">
                 {product.description}
               </p>
             )}
@@ -355,14 +365,16 @@ const ProductDetailPage: React.FC = () => {
               onSelect={setSelectedVariant}
             />
 
+            <Separator className="mt-8" />
+
             <div className="mt-6 space-y-4">
               <AvailabilityStatus info={resolvedVariant ? availability.get(resolvedVariant.id) : undefined} />
 
               <div className="flex flex-col gap-2 sm:flex-row">
                 {whatsappHref && (
-                  <Button asChild size="lg" className="w-full sm:w-auto bg-green-600 hover:bg-green-700 text-white">
+                  <Button asChild size="lg" className="w-full bg-[#15803d] text-white hover:bg-[#166534] sm:w-auto">
                     <a href={whatsappHref} target="_blank" rel="noopener noreferrer">
-                      <MessageCircle className="h-5 w-5" />
+                      <MessageCircle className="size-5" />
                       Preguntar por WhatsApp
                     </a>
                   </Button>
@@ -373,12 +385,12 @@ const ProductDetailPage: React.FC = () => {
                   className="w-full sm:w-auto"
                   onClick={() => shareProduct(product.name, shareUrl)}
                 >
-                  <Share2 className="h-5 w-5" />
+                  <Share2 className="size-5" />
                   Compartir
                 </Button>
               </div>
 
-              <p className="text-xs text-muted-foreground">
+              <p className="text-[13px] text-muted-foreground">
                 Venta solo en tienda física.
                 {whatsappHref && ' Escríbenos para confirmar disponibilidad antes de tu visita.'}
               </p>
@@ -389,14 +401,15 @@ const ProductDetailPage: React.FC = () => {
 
       {/* Más productos */}
       {relatedProducts.length > 0 && (
-        <section className="container mx-auto px-4 lg:px-8 py-16 border-t mt-8">
-          <h2 className="text-2xl font-light mb-8">Más productos</h2>
+        <section className="shop-container mt-12 border-t py-14" aria-labelledby="related-heading">
+          <h2 id="related-heading" className="mb-8 text-2xl font-semibold tracking-tight">También te puede gustar</h2>
           <ProductsGrid
             products={relatedProducts}
             totalElements={relatedProducts.length}
             currentPage={0}
             totalPages={1}
             showPagination={false}
+            columns="wide"
           />
         </section>
       )}

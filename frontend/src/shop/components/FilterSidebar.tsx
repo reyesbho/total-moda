@@ -21,8 +21,8 @@ interface FilterSidebarProps {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <fieldset className="space-y-3">
-      <legend className="text-sm font-medium mb-3">{title}</legend>
+    <fieldset className="border-b pb-6 last-of-type:border-0">
+      <legend className="mb-3 text-sm font-medium">{title}</legend>
       {children}
     </fieldset>
   )
@@ -41,16 +41,16 @@ function RadioList({ name, items, selected, onSelect }: RadioListProps) {
       value={selected != null ? String(selected) : 'all'}
       onValueChange={(value) => onSelect(value === 'all' ? undefined : Number(value))}
     >
-      <div className="flex items-center space-x-2">
+      <div className="flex items-center gap-2.5">
         <RadioGroupItem value="all" id={`${name}-all`} />
-        <Label htmlFor={`${name}-all`} className="font-normal cursor-pointer">
+        <Label htmlFor={`${name}-all`} className="cursor-pointer py-0.5 text-sm font-normal text-muted-foreground">
           Todas
         </Label>
       </div>
       {items.map((item) => (
-        <div key={item.id} className="flex items-center space-x-2">
+        <div key={item.id} className="flex items-center gap-2.5">
           <RadioGroupItem value={String(item.id)} id={`${name}-${item.id}`} />
-          <Label htmlFor={`${name}-${item.id}`} className="font-normal cursor-pointer">
+          <Label htmlFor={`${name}-${item.id}`} className="cursor-pointer py-0.5 text-sm font-normal">
             {item.name}
           </Label>
         </div>
@@ -81,10 +81,11 @@ function ChipToggleList({ label, options, selected, onChange }: ChipToggleListPr
             onClick={() => toggle(option)}
             aria-pressed={active}
             className={cn(
-              'min-w-10 rounded-md border px-3 py-1.5 text-sm transition-colors',
+              'h-9 min-w-10 rounded-md border px-3 text-sm transition-colors',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1',
               active
                 ? 'border-primary bg-primary text-primary-foreground'
-                : 'border-input bg-background hover:bg-muted'
+                : 'border-border bg-card hover:border-foreground/40'
             )}
           >
             {option}
@@ -229,7 +230,7 @@ const FilterSidebar: React.FC<FilterSidebarProps> = ({
       )}
 
       {countActiveFilters(values) > 0 && (
-        <Button variant="outline" size="sm" onClick={onClear} className="w-full">
+        <Button variant="ghost" size="sm" onClick={onClear} className="w-full text-muted-foreground">
           Limpiar filtros
         </Button>
       )}
