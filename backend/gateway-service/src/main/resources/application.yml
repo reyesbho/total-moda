@@ -59,7 +59,7 @@ services:
 
 app:
   jwt:
-    secret: ${JWT_SECRET:dev-secret-key-totalmoda-min-32-chars!!}
+    secret: ${JWT_SECRET:}
 
 management:
   endpoints:

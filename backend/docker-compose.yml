@@ -19,7 +19,7 @@ services:
     environment:
       POSTGRES_DB: totalmoda
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en backend/.env}
     ports:
       - "127.0.0.1:5432:5432"   # solo localhost (herramientas de desarrollo)
     volumes:
@@ -42,8 +42,8 @@ services:
       DB_HOST: postgres
       DB_NAME: totalmoda
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
-      JWT_SECRET: ${JWT_SECRET}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en backend/.env}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en backend/.env}
       JWT_EXPIRATION_MS: ${JWT_EXPIRATION_MS:-86400000}
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
@@ -59,7 +59,7 @@ services:
     ports:
       - "8080:8080"
     environment:
-      JWT_SECRET: ${JWT_SECRET}
+      JWT_SECRET: ${JWT_SECRET:?Define JWT_SECRET en backend/.env}
       AUTH_SERVICE_URL: http://auth-service:8081
       PRODUCT_SERVICE_URL: http://product-service:8082
       INVENTORY_SERVICE_URL: http://inventory-service:8083
@@ -86,7 +86,7 @@ services:
       DB_HOST: postgres
       DB_NAME: totalmoda
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en backend/.env}
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
       STORE_NAME: ${STORE_NAME:-TotalModa}
@@ -108,7 +108,7 @@ services:
       DB_HOST: postgres
       DB_NAME: totalmoda
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en backend/.env}
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
     depends_on:
@@ -128,7 +128,7 @@ services:
       DB_HOST: postgres
       DB_NAME: totalmoda
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en backend/.env}
       PRODUCT_SERVICE_URL: http://product-service:8082
       INVENTORY_SERVICE_URL: http://inventory-service:8083
       CUSTOMER_SERVICE_URL: http://customer-service:8087
@@ -180,7 +180,7 @@ services:
       DB_HOST: postgres
       DB_NAME: totalmoda
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en backend/.env}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
       AWS_REGION: ${AWS_REGION:-us-east-1}
@@ -204,7 +204,7 @@ services:
       DB_HOST: postgres
       DB_NAME: totalmoda
       DB_USER: ${DB_USER:-postgres}
-      DB_PASSWORD: ${DB_PASSWORD:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:?Define DB_PASSWORD en backend/.env}
       EUREKA_HOST: eureka-server
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-dev}
     depends_on:
