@@ -129,7 +129,7 @@ Autentica un usuario y devuelve un JWT.
 ```json
 {
   "email": "admin@totalmoda.com",
-  "password": "secreto123"
+  "password": "<contraseña>"
 }
 ```
 
@@ -239,7 +239,7 @@ Crea un nuevo usuario.
 ```json
 {
   "email": "cajero@totalmoda.com",
-  "password": "clave_segura",
+  "password": "<contraseña-nueva-min-8>",
   "fullName": "Juan Cajero",
   "role": "CAJERO"
 }
@@ -271,7 +271,7 @@ Actualiza un usuario existente.
 ```json
 {
   "fullName": "Juan Cajero Actualizado",
-  "password": "nueva_clave",
+  "password": "<contraseña-nueva-min-8>",
   "role": "ADMIN"
 }
 ```
@@ -2039,7 +2039,7 @@ Los query params para controlar la paginación son:
 ```bash
 # 1. Login
 POST /api/v1/auth/login
-{ "email": "admin@totalmoda.com", "password": "Admin@TM2024" }
+{ "email": "admin@totalmoda.com", "password": "<contraseña-admin>" }
 # → token: "eyJ..."
 
 # 2. Subir archivo al bucket S3 (multipart/form-data)
@@ -2065,7 +2065,7 @@ Authorization: Bearer eyJ...
 ```bash
 # 1. Login
 POST /api/v1/auth/login
-{ "email": "cajero@totalmoda.com", "password": "pass123" }
+{ "email": "cajero@totalmoda.com", "password": "<contraseña-cajero>" }
 # → token: "eyJ..."
 
 # 2. Crear venta borrador
