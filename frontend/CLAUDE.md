@@ -8,6 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run dev        # Vite dev server
 npm run build      # tsc -b && vite build (type-check first)
 npm run lint       # ESLint (flat config)
+npm test           # Vitest (una pasada); npm run test:watch para modo watch
 npm run preview    # Preview production build
 ```
 
@@ -17,7 +18,13 @@ Leave `VITE_API_URL` empty in development: Vite proxies `/api` and `/p/` to the 
 Production: `Dockerfile` + `nginx.conf` (served as `frontend` in `backend/docker-compose.yml` on port 3000).
 nginx serves the SPA with an `index.html` fallback (required by `createBrowserRouter`) and proxies `/api/` and `/p/{id}` to the gateway.
 
-No test runner is configured.
+### Tests
+
+Vitest + Testing Library (`jsdom`), configurado en `vite.config.ts` (`test`) con setup en `src/test/setup.ts`. Los tests viven junto al código (`*.test.ts(x)`) y corren en CI.
+
+- Lógica pura (utilidades, reglas de negocio como `admin/lib/credit-amount.ts`): test unitario directo. Si una regla está metida en un componente, extráela a una función pura antes de probarla.
+- Componentes: render con Testing Library, consultando por rol/label como el usuario; los hooks de datos (`admin/hooks/*`) se mockean con `vi.mock`.
+- Cliente HTTP: se sustituye `totalModaApi.defaults.adapter` por un adaptador falso, sin red.
 
 ## Architecture
 

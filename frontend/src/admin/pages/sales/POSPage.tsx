@@ -55,6 +55,7 @@ import { useCustomerBalance, useCustomerDetail } from '@/admin/hooks/useCustomer
 import { useAuthStore } from '@/auth/store/auth.store'
 import { cn, currencyFormatter } from '@/lib/utils'
 import { extractErrorMessage } from '@/lib/api-error'
+import { parseCreditAmount } from '@/admin/lib/credit-amount'
 import { PAYMENT_LABELS, PAYMENT_COLORS } from '@/constants/sale-status'
 import type { Customer, PaymentMethod, Sale, VariantSearchResult } from '@/interfaces'
 
@@ -700,17 +701,12 @@ function CompleteSaleDialog({
   const { data: balance } = useCustomerBalance(sale.customerId)
 
   function handleConfirm() {
-    const trimmed = creditAmount.trim()
-    if (!trimmed) {
-      onConfirm(undefined)
+    const result = parseCreditAmount(creditAmount, sale.totalAmount)
+    if (!result.ok) {
+      setError(result.error)
       return
     }
-    const amount = Number(trimmed)
-    if (Number.isNaN(amount) || amount < 0 || amount > sale.totalAmount) {
-      setError(`El monto a crédito debe estar entre 0 y ${currencyFormatter(sale.totalAmount)}`)
-      return
-    }
-    onConfirm(amount)
+    onConfirm(result.amount)
   }
 
   return (
